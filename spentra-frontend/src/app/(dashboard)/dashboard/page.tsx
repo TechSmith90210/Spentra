@@ -288,7 +288,7 @@ export default function DashboardPage() {
         </div>
       </header>
       <div className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {([['Net', summary.balance], ['Income', summary.totalIncome], ['Spending', summary.totalExpenses]] as const).map(([label, amount], index) => <div key={label} className={`rounded-2xl p-4 ${index === 0 ? 'col-span-2 bg-primary-container text-on-primary-container sm:col-span-1' : 'bg-surface-container-lowest'}`}>
+        {([['Net', summary.balance], ['Income', summary.totalIncome], ['Spending', summary.totalExpenses]] as const).map(([label, amount], index) => <div key={label} className={`rounded-2xl p-4 ${index === 0 ? 'col-span-2 bg-gradient-to-br from-indigo-700 via-violet-700 to-fuchsia-700 text-white shadow-lg shadow-violet-900/10 sm:col-span-1' : 'bg-surface-container-lowest'}`}>
           <p className="text-sm font-semibold">{label}</p><p className="break-words text-xl font-bold tabular-nums">{formatCurrency(amount, currency)}</p>
         </div>)}
       </div>
@@ -403,7 +403,7 @@ export default function DashboardPage() {
                   </div>
                   <div className="w-full h-1.5 bg-surface-container-lowest rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-tertiary rounded-full transition-all duration-500"
+                      className="h-full bg-gradient-to-r from-indigo-500 to-fuchsia-500 rounded-full transition-all duration-500"
                       style={{ width: `${Math.min(cat.percentage, 100)}%` }}
                     />
                   </div>

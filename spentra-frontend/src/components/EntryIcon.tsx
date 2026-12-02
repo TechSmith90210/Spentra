@@ -4,18 +4,18 @@ import { useState } from 'react';
 import { Asterisk, Car, Coffee, Gamepad2, House, Music2, Plane, ShoppingBag, Tag, Tv, Utensils, Wallet, Zap } from 'lucide-react';
 
 const merchants = [
-  { aliases: ['claude', 'anthropic'], domain: 'claude.ai', Icon: Asterisk, color: 'bg-orange-100 text-orange-800' },
-  { aliases: ['netflix'], domain: 'netflix.com', Icon: Tv, color: 'bg-red-100 text-red-800' },
-  { aliases: ['spotify'], domain: 'spotify.com', Icon: Music2, color: 'bg-green-100 text-green-800' },
+  { aliases: ['claude', 'anthropic'], domain: 'claude.ai', mark: '/merchants/claude.svg', Icon: Asterisk, color: 'bg-orange-100 text-orange-800' },
+  { aliases: ['netflix'], domain: 'netflix.com', mark: '/merchants/netflix.svg', Icon: Tv, color: 'bg-red-100 text-red-800' },
+  { aliases: ['spotify'], domain: 'spotify.com', mark: '/merchants/spotify.svg', Icon: Music2, color: 'bg-green-100 text-green-800' },
   { aliases: ['uber eats'], domain: 'ubereats.com', Icon: Utensils },
-  { aliases: ['uber'], domain: 'uber.com', Icon: Car },
+  { aliases: ['uber'], domain: 'uber.com', mark: '/merchants/uber.svg', Icon: Car },
   { aliases: ['ola', 'ola cabs'], domain: 'olacabs.com', Icon: Car },
-  { aliases: ['swiggy'], domain: 'swiggy.com', Icon: Utensils },
-  { aliases: ['zomato'], domain: 'zomato.com', Icon: Utensils },
+  { aliases: ['swiggy'], domain: 'swiggy.com', mark: '/merchants/swiggy.svg', Icon: Utensils },
+  { aliases: ['zomato'], domain: 'zomato.com', mark: '/merchants/zomato.svg', Icon: Utensils },
   { aliases: ['amazon', 'amazon prime'], domain: 'amazon.in', Icon: ShoppingBag },
-  { aliases: ['flipkart'], domain: 'flipkart.com', Icon: ShoppingBag },
+  { aliases: ['flipkart'], domain: 'flipkart.com', mark: '/merchants/flipkart.svg', Icon: ShoppingBag },
   { aliases: ['chatgpt', 'openai'], domain: 'openai.com', Icon: Asterisk },
-  { aliases: ['youtube'], domain: 'youtube.com', Icon: Tv },
+  { aliases: ['youtube'], domain: 'youtube.com', mark: '/merchants/youtube.svg', Icon: Tv },
 ];
 
 const topics = [
@@ -57,6 +57,14 @@ function matchMerchant(title: string) {
   return matches.length === 1 ? matches[0] : undefined;
 }
 
+function topicColor(Icon: typeof Tag) {
+  if (Icon === Coffee || Icon === Utensils) return 'bg-amber-100 text-amber-900';
+  if (Icon === Car || Icon === Plane) return 'bg-sky-100 text-sky-900';
+  if (Icon === Wallet) return 'bg-emerald-100 text-emerald-900';
+  if (Icon === House || Icon === Zap) return 'bg-rose-100 text-rose-900';
+  return 'bg-primary-container text-on-primary-container';
+}
+
 const logoKey = process.env.NEXT_PUBLIC_LOGO_DEV_KEY;
 
 export default function EntryIcon({ title = '', category = '', animate = false }: { title?: string; category?: string; animate?: boolean }) {
@@ -68,15 +76,18 @@ export default function EntryIcon({ title = '', category = '', animate = false }
     ?? Tag;
   const domain = merchant?.domain;
 
-  const showLogo = logoKey && domain && domain !== failedDomain;
+  const logoSource = merchant?.mark || (logoKey && domain
+    ? `https://img.logo.dev/${domain}?token=${encodeURIComponent(logoKey)}&size=64&fallback=404`
+    : undefined);
+  const showLogo = logoSource && domain !== failedDomain;
 
   return (
-    <span aria-hidden="true" className={`grid size-9 shrink-0 place-items-center overflow-hidden rounded-xl ${merchant?.color ?? 'bg-primary-container text-on-primary-container'}`}>
+    <span aria-hidden="true" className={`grid size-9 shrink-0 place-items-center overflow-hidden rounded-xl ${showLogo ? 'bg-white ring-1 ring-black/5' : merchant?.color ?? topicColor(Icon)}`}>
       <span key={animate ? domain ? domain + Boolean(showLogo) : Icon.displayName : undefined} className={animate ? "entry-icon-swap grid place-items-center" : "grid place-items-center"}>
       {showLogo ? (
         // Only curated domains are sent to the image provider.
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={`https://img.logo.dev/${domain}?token=${encodeURIComponent(logoKey)}&size=64&fallback=404`} alt="" width={28} height={28} className="rounded-md" onError={() => setFailedDomain(domain)} />
+        <img src={logoSource} alt="" width={28} height={28} className="rounded-md" onError={() => setFailedDomain(domain)} />
       ) : <Icon size={19} />}
       </span>
     </span>

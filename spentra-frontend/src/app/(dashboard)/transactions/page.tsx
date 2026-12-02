@@ -108,7 +108,7 @@ function Activity() {
       {category && <button className={field} onClick={() => change({ category: '' })}>{categories.find(item => item.id === category)?.name || 'Category'} ×</button>}
     </div>}
     {error ? <p role="alert" className="text-error">{error} <button className="underline" onClick={refresh}>Retry</button></p> : loading ? <p role="status">Loading transactions…</p> : <>
-      <div className="grid grid-cols-2 gap-2 rounded-2xl bg-surface-container-low p-3 text-sm"><span>Income <strong className="block">{display(income)}</strong></span><span>Spending <strong className="block">{display(spending)}</strong></span></div>
+      <div className="grid grid-cols-2 gap-2 rounded-2xl border border-indigo-200 bg-gradient-to-r from-indigo-50 to-surface-container-lowest p-3 text-sm dark:border-indigo-800/60 dark:from-indigo-950"><span>Income <strong className="block">{display(income)}</strong></span><span>Spending <strong className="block">{display(spending)}</strong></span></div>
       {byDate.size === 0 && <p className="py-6 text-on-surface-variant">No transactions match this selection.</p>}
       {[...byDate].map(([day, group]) => <section key={day}>
         <h2 className="mb-2 text-sm font-bold">{new Date(day + 'T12:00:00').toLocaleDateString(undefined, { dateStyle: 'medium' })}</h2>

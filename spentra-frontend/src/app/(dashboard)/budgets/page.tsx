@@ -115,7 +115,7 @@ export default function BudgetsPage() {
           Spent against budget
         </h2>
 
-        {!loading && <p className="mb-4 text-lg font-bold">{formatCurrency(transactionTotals(monthlyExpenses).spending, currency)} of {formatCurrency(totalLimit, currency)}</p>}
+        {!loading && <p className="mb-4 rounded-2xl bg-gradient-to-br from-emerald-800 to-teal-700 p-4 text-xl font-bold text-white">{formatCurrency(transactionTotals(monthlyExpenses).spending, currency)} of {formatCurrency(totalLimit, currency)}</p>}
         {loading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {Array.from({ length: 3 }).map((_, i) => (
