@@ -167,7 +167,7 @@ export function TransactionForm({ onSuccess, transaction, draft }: Pick<AddTrans
             name="amount"
           />
         <div className="flex items-end gap-2">
-        <span className="mb-1"><EntryIcon title={title} category={categories.find(item => item.id === categoryId)?.name} /></span>
+        <span className="mb-1"><EntryIcon animate title={title} category={categories.find(item => item.id === categoryId)?.name} /></span>
         <Input
           label="Description"
           placeholder="e.g. Grocery Shopping"
