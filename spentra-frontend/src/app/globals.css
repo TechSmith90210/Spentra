@@ -379,3 +379,14 @@ body {
 }
 
 
+
+@media (prefers-reduced-motion: no-preference) {
+  .entry-icon-swap {
+    animation: entry-icon-swap 200ms ease-out both;
+  }
+
+  @keyframes entry-icon-swap {
+    from { opacity: 0.25; transform: scale(0.8); }
+    to { opacity: 1; transform: scale(1); }
+  }
+}
