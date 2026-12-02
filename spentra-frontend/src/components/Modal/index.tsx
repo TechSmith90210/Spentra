@@ -83,20 +83,43 @@ export default function Modal({
     }
   }, [isOpen]);
 
+  const closeRef = useRef(onClose);
+  useEffect(() => { closeRef.current = onClose; }, [onClose]);
+
   /** Close on Escape key */
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') closeRef.current();
     },
-    [onClose]
+    []
   );
 
   useEffect(() => {
     if (isOpen) {
-      document.addEventListener('keydown', handleKeyDown);
-      return () => document.removeEventListener('keydown', handleKeyDown);
+      const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const panel = panelRef.current;
+      const targets = () => Array.from(panel?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]') ?? [])
+        .filter(element => element.getClientRects().length);
+      (targets()[0] ?? panel)?.focus();
+      function onKey(event: KeyboardEvent) {
+        handleKeyDown(event);
+        if (event.key !== 'Tab') return;
+        const elements = targets();
+        const first = elements[0];
+        const last = elements.at(-1);
+        if (!first || !last) { event.preventDefault(); return; }
+        if (!panel?.contains(document.activeElement) || (event.shiftKey && document.activeElement === first) || (!event.shiftKey && document.activeElement === last)) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        }
+      }
+      document.addEventListener('keydown', onKey);
+      return () => {
+        document.removeEventListener('keydown', onKey);
+        previous?.focus();
+      };
     }
-  }, [isOpen, handleKeyDown]);
+  }, [isOpen, mounted, handleKeyDown]);
 
   /** Close when clicking the backdrop (outside panel) */
   const handleBackdropClick = useCallback(
@@ -128,16 +151,17 @@ export default function Modal({
       {/* Panel */}
       <div
         ref={panelRef}
+        tabIndex={-1}
         className={[
           'w-full',
           sizeStyles[size],
-          'max-h-[90vh] sm:max-h-[85vh]',
+          'max-h-[90dvh] sm:max-h-[85dvh]',
           'flex flex-col',
           'bg-surface-container-lowest',
           'rounded-t-[2.5rem] sm:rounded-[1.5rem] shadow-2xl',
           'p-5 sm:p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pb-6',
           // Animations
-          'animate-slide-up sm:animate-scale-in',
+          'motion-safe:animate-slide-up motion-safe:sm:animate-scale-in',
         ].join(' ')}
       >
         {/* Mobile Drag Handle Pill */}

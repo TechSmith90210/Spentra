@@ -46,7 +46,7 @@ public class CategoryService {
 
         return new CategoryResponse(
                 result.getId(),
-                result.getName());
+                result.getName(), false);
     }
 
     /**
@@ -60,7 +60,7 @@ public class CategoryService {
         List<Category> fetchedCategories = repo.findByUserIdOrUserIsNull(currentUser.getId());
 
         return fetchedCategories.stream()
-                .map(category -> new CategoryResponse(category.getId(), category.getName()))
+                .map(category -> new CategoryResponse(category.getId(), category.getName(), category.getUser() == null))
                 .collect(Collectors.toList());
     }
 
@@ -93,7 +93,7 @@ public class CategoryService {
         fetchedCategory.setName(req.getName());
         Category savedCategory = repo.save(fetchedCategory);
 
-        return new CategoryResponse(savedCategory.getId(), savedCategory.getName());
+        return new CategoryResponse(savedCategory.getId(), savedCategory.getName(), false);
     }
 
     /**

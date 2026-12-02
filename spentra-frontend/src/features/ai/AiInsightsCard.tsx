@@ -8,12 +8,11 @@ import type { AiSummaryResponse } from '@/lib/api/types';
 import { formatMonth, getCurrentMonth } from '@/lib/utils';
 import { useSettings } from '@/providers/SettingsProvider';
 
-export default function AiInsightsCard() {
+export default function AiInsightsCard({ month = getCurrentMonth(), recordedSpending }: { month?: string; recordedSpending?: number }) {
   const { currency } = useSettings();
   const [data, setData] = useState<AiSummaryResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const month = getCurrentMonth();
 
   useEffect(() => {
     let mounted = true;
@@ -73,6 +72,9 @@ export default function AiInsightsCard() {
     }
   }
 
+  const isOutdated = recordedSpending !== undefined && data?.id != null
+    && Math.abs(data.totalSpent - recordedSpending) >= 0.01;
+
   if (loading) {
     return (
       <div className="glass-panel glow-ai rounded-[1.5rem] p-6 sm:p-8 md:col-span-2">
@@ -95,7 +97,7 @@ export default function AiInsightsCard() {
           </h3>
         </div>
 
-        {data?.summaryText && data.summaryText !== 'Not enough data yet. Add some transactions and check back!' && (
+        {(isOutdated || data?.summaryText) && data?.summaryText !== 'Not enough data yet. Add some transactions and check back!' && (
           <button
             type="button"
             onClick={handleRefreshClick}
@@ -108,29 +110,19 @@ export default function AiInsightsCard() {
         )}
       </div>
 
-      {data?.summaryText === 'Not enough data yet. Add some transactions and check back!' && (
+      {isOutdated && <p role="status" className="text-sm text-on-surface-variant">Spending has changed since this summary. Refresh to update it.</p>}
+
+      {!isOutdated && data?.summaryText === 'Not enough data yet. Add some transactions and check back!' && (
         <div className="rounded-2xl bg-surface-container-low p-5 text-sm text-on-surface-variant">
           Not enough data yet. Add some transactions and check back!
         </div>
       )}
 
-      {data?.summaryText && data.summaryText !== 'Not enough data yet. Add some transactions and check back!' && (
+      {!isOutdated && data?.summaryText && data.summaryText !== 'Not enough data yet. Add some transactions and check back!' && (
         <>
           <p className="text-sm leading-6 text-on-surface-variant whitespace-pre-line">
             {data.summaryText}
           </p>
-          <div className="mt-5 grid grid-cols-2 gap-3 text-xs">
-            <div className="rounded-2xl bg-surface-container-low p-4">
-              <p className="uppercase tracking-widest text-on-surface-variant mb-1">Total spent</p>
-              <p className="font-bold text-on-surface">
-                {new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(data.totalSpent)}
-              </p>
-            </div>
-            <div className="rounded-2xl bg-surface-container-low p-4">
-              <p className="uppercase tracking-widest text-on-surface-variant mb-1">Top category</p>
-              <p className="font-bold text-on-surface">{data.topCategory || 'Uncategorized'}</p>
-            </div>
-          </div>
         </>
       )}
     </section>

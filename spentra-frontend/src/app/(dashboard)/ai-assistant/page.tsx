@@ -1,272 +1,112 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { useRouter } from 'next/navigation';
-import { ArrowLeft, Camera, Check, Edit3, Send, Sparkles } from 'lucide-react';
-import Button from '@/components/Button';
-import Input from '@/components/Input';
-import Select from '@/components/Select';
-import { getCategories } from '@/lib/api/categories';
-import { createTransaction } from '@/lib/api/transactions';
-import {
-  MAX_RECEIPT_SIZE_BYTES,
-  parseReceiptImage,
-  parseTextPrompt,
-  RECEIPT_SIZE_ERROR,
-} from '@/lib/api/ai';
-import type { Category, TransactionDraft, TransactionType } from '@/lib/api/types';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Paperclip, Sparkles } from 'lucide-react';
+import { MAX_RECEIPT_SIZE_BYTES, RECEIPT_SIZE_ERROR, parseReceiptImage, parseTextPrompt } from '@/lib/api/ai';
+import { getTransactions } from '@/lib/api/transactions';
+import { formatCurrency } from '@/lib/utils';
+import { inPeriod, localDate, transactionTotals } from '@/lib/period';
 import { useSettings } from '@/providers/SettingsProvider';
+import type { TransactionDraft } from '@/lib/api/types';
+import Button from '@/components/Button';
+import { TransactionForm } from '@/features/transactions/AddTransactionModal';
+import AiInsightsCard from '@/features/ai/AiInsightsCard';
+
+const examples = ['Lunch for 320 today', 'Claude subscription for 999', 'Received 500 for freelance work'];
 
 export default function AiAssistantPage() {
-  const router = useRouter();
-  const { currency } = useSettings();
+  const [insights, setInsights] = useState(false);
   const [prompt, setPrompt] = useState('');
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [draft, setDraft] = useState<TransactionDraft | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [receipt, setReceipt] = useState<File | null>(null);
+  const [draft, setDraft] = useState<{ id: number; value: TransactionDraft } | null>(null);
   const [error, setError] = useState('');
-  const [editable, setEditable] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [form, setForm] = useState({
-    title: '',
-    amount: '',
-    type: 'EXPENSE' as TransactionType,
-    categoryId: '',
-    transactionDate: new Date().toISOString().split('T')[0],
-  });
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const attachment = useRef<HTMLInputElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
 
-  useEffect(() => {
-    getCategories().then(setCategories).catch(() => setCategories([]));
-  }, []);
+  useEffect(() => { if (draft && !insights) heading.current?.focus(); }, [draft, insights]);
 
-  useEffect(() => {
-    if (!draft) return;
-    setForm({
-      title: draft.title,
-      amount: String(draft.amount),
-      type: draft.type,
-      categoryId: draft.categoryId || '',
-      transactionDate: draft.transactionDate,
-    });
-  }, [draft]);
-
-  const categoryOptions = useMemo(
-    () => [{ value: '', label: 'No category' }, ...categories.map((c) => ({ value: c.id, label: c.name }))],
-    [categories],
-  );
-
-  async function handleParse(e: FormEvent) {
-    e.preventDefault();
+  async function generate(event: FormEvent) {
+    event.preventDefault();
+    if (busy || (!receipt && !prompt.trim())) return;
     setError('');
-    setLoading(true);
+    setSaved(false);
+    setBusy(true);
     try {
-      const result = await parseTextPrompt(prompt.trim());
-      setDraft(result);
-      setEditable(false);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to parse prompt.');
-    } finally {
-      setLoading(false);
-    }
+      const result = receipt ? await parseReceiptImage(receipt) : await parseTextPrompt(prompt.trim());
+      setDraft(previous => ({ id: (previous?.id ?? 0) + 1, value: result }));
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not create a draft. Try again.'); }
+    finally { setBusy(false); }
   }
 
-  async function handleReceiptUpload(file: File | null) {
-    if (!file) return;
-    if (file.size > MAX_RECEIPT_SIZE_BYTES) {
-      setError(RECEIPT_SIZE_ERROR);
-      if (fileInputRef.current) fileInputRef.current.value = '';
-      return;
-    }
-    setError('');
-    setLoading(true);
-    try {
-      const result = await parseReceiptImage(file);
-      setDraft(result);
-      setEditable(false);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to parse receipt.');
-    } finally {
-      setLoading(false);
-      if (fileInputRef.current) fileInputRef.current.value = '';
-    }
-  }
-
-  async function handleConfirm() {
-    if (!draft) return;
-    setSaving(true);
-    setError('');
-    try {
-      await createTransaction({
-        title: form.title.trim(),
-        amount: Math.abs(Number(form.amount)),
-        type: form.type,
-        categoryId: form.categoryId || undefined,
-        transactionDate: form.transactionDate,
-      });
-      window.dispatchEvent(new CustomEvent('spentra-refresh-data'));
-      router.back();
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to save transaction.');
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <div className="max-w-3xl mx-auto animate-fade-in">
-      <div className="mb-6 flex items-center justify-between gap-4">
-        <button
-          type="button"
-          onClick={() => router.back()}
-          className="inline-flex items-center gap-2 text-sm font-semibold text-on-surface-variant hover:text-on-surface"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          Back
-        </button>
-        <div className="inline-flex items-center gap-2 text-sm font-semibold text-on-surface">
-          <Sparkles className="w-4 h-4 text-tertiary" />
-          AI Assistant
-        </div>
-      </div>
-
-      <section className="glass-panel rounded-[1.5rem] p-5 sm:p-6 glow-ai">
-        <div className="mb-6">
-          <p className="text-sm text-on-surface-variant">
-            Type a spending note like &quot;Spent 45 on dinner yesterday&quot; and I’ll turn it into a draft.
-          </p>
-        </div>
-
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/jpeg,image/png,image/webp,image/heic"
-          capture="environment"
-          className="hidden"
-          onChange={(e) => handleReceiptUpload(e.target.files?.[0] ?? null)}
-        />
-
-        <div className="space-y-4">
-          <form onSubmit={handleParse} className="space-y-4">
-            <Input
-              label="Message"
-              placeholder="e.g. Paid 85 for internet bill today"
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              disabled={loading || saving}
-            />
-            <div className="flex flex-col sm:flex-row gap-3 sm:justify-end">
-              <Button
-                type="button"
-                variant="secondary"
-                loading={loading}
-                disabled={loading || saving}
-                icon={<Camera className="w-4 h-4" />}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                Receipt
-              </Button>
-              <Button
-                type="submit"
-                loading={loading}
-                disabled={prompt.trim().length < 3 || prompt.trim().length > 500 || loading || saving}
-                icon={<Send className="w-4 h-4" />}
-              >
-                Parse
-              </Button>
-            </div>
-          </form>
-          <p className="text-xs text-on-surface-variant">
-            Upload JPEG, PNG, WebP, or HEIC. Max 2 MB.
-          </p>
-        </div>
-
-        {error && (
-          <div className="mt-4 px-4 py-3 bg-error-container/20 text-on-error-container rounded-xl text-sm">
-            {error}
-          </div>
-        )}
-
-        {draft && (
-          <div className="mt-6 glass-panel rounded-[1.25rem] p-4 sm:p-5">
-            <div className="flex items-center justify-between gap-4 mb-4">
-              <h3 className="text-lg font-bold text-on-surface">Transaction Draft</h3>
-              <button
-                type="button"
-                onClick={() => setEditable((v) => !v)}
-                className="inline-flex items-center gap-2 text-sm font-semibold text-tertiary"
-              >
-                <Edit3 className="w-4 h-4" />
-                {editable ? 'Lock' : 'Edit'}
-              </button>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Input
-                label="Title"
-                value={form.title}
-                disabled={!editable}
-                onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
-              />
-              <Input
-                label="Amount"
-                value={form.amount}
-                disabled={!editable}
-                onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value.replace(/,/g, '') }))}
-              />
-              <Select
-                label="Type"
-                value={form.type}
-                disabled={!editable}
-                options={[
-                  { value: 'EXPENSE', label: 'Expense' },
-                  { value: 'CREDIT', label: 'Credit' },
-                ]}
-                onChange={(e) => setForm((f) => ({ ...f, type: e.target.value as TransactionType }))}
-              />
-              <Select
-                label="Category"
-                value={form.categoryId}
-                options={categoryOptions}
-                onChange={(e) => setForm((f) => ({ ...f, categoryId: e.target.value }))}
-              />
-              <Input
-                label="Date"
-                type="date"
-                value={form.transactionDate}
-                disabled={!editable}
-                onChange={(e) => setForm((f) => ({ ...f, transactionDate: e.target.value }))}
-              />
-              <Input label="Confidence" value={draft.confidence} disabled />
-            </div>
-
-            <div className="mt-5 flex flex-wrap gap-3">
-              <Button
-                type="button"
-                onClick={handleConfirm}
-                loading={saving}
-                icon={<Check className="w-4 h-4" />}
-              >
-                Confirm & Add
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => {
-                  setDraft(null);
-                  setPrompt('');
-                }}
-              >
-                Discard
-              </Button>
-            </div>
-          </div>
-        )}
-      </section>
-
-      <p className="mt-4 text-xs text-on-surface-variant">
-        Currency display follows your settings ({currency}).
-      </p>
+  return <div className="space-y-5">
+    <h1 className="text-3xl font-bold">Ask AI</h1>
+    <div className="flex w-fit gap-1 rounded-full bg-surface-container p-1">
+      {[false, true].map(value => <button key={String(value)} aria-pressed={insights === value} className={`rounded-full px-3 py-2 text-sm font-semibold ${insights === value ? 'bg-surface-container-lowest' : ''}`} onClick={() => setInsights(value)}>{value ? 'Monthly insights' : 'Log a transaction'}</button>)}
     </div>
-  );
+    {insights ? <MonthlyInsights /> : <div className="grid items-start gap-5 lg:grid-cols-2">
+      <form onSubmit={generate} className="grid gap-4 rounded-2xl bg-surface-container-lowest p-4 sm:p-6">
+        <label htmlFor="transaction-prompt" className="text-lg font-bold">Describe an expense or income</label>
+        <div className="flex flex-wrap gap-2">
+          {examples.map(example => <button type="button" key={example} disabled={busy} className="rounded-full bg-primary-container px-3 py-2 text-xs font-semibold text-on-primary-container" onClick={() => { setPrompt(example); setReceipt(null); setError(''); }}>{example}</button>)}
+        </div>
+        <textarea id="transaction-prompt" className="min-h-28 rounded-xl bg-surface-container-low p-3" value={prompt} onChange={event => setPrompt(event.target.value)} placeholder="What did you pay for or receive?" />
+        <input ref={attachment} type="file" accept="image/*" hidden onChange={event => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = '';
+          if (!file) return;
+          if (!file.type.startsWith('image/')) {
+            setReceipt(null);
+            setError('Choose an image of your receipt.');
+          } else if (file.size > MAX_RECEIPT_SIZE_BYTES) {
+            setReceipt(null);
+            setError(RECEIPT_SIZE_ERROR);
+          } else {
+            setReceipt(file);
+            setError('');
+          }
+        }} />
+        {receipt && <div className="flex items-center gap-3 text-sm"><span className="min-w-0 truncate">{receipt.name}</span><button type="button" onClick={() => setReceipt(null)} className="underline">Remove</button></div>}
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" disabled={busy} icon={<Paperclip size={16} />} onClick={() => attachment.current?.click()}>Attach receipt</Button>
+          <Button type="submit" loading={busy} disabled={!receipt && !prompt.trim()} icon={<Sparkles size={16} />}>Create draft</Button>
+        </div>
+        {error && <p role="alert" className="text-sm text-error">{error}</p>}
+        {saved && <p role="status" className="text-sm text-income">Transaction saved.</p>}
+      </form>
+      {draft && <section className="rounded-2xl bg-surface-container-lowest p-4 sm:p-6">
+        <h2 ref={heading} tabIndex={-1} className="mb-3 text-lg font-bold">Review transaction draft</h2>
+        {draft.value.confidence === 'LOW' && <p className="mb-3 text-sm text-on-surface-variant">Double-check the details before saving.</p>}
+        <TransactionForm key={draft.id} draft={draft.value} onSuccess={() => { setDraft(null); setPrompt(''); setReceipt(null); setSaved(true); }} />
+      </section>}
+    </div>}
+  </div>;
+}
+
+function MonthlyInsights() {
+  const { currency } = useSettings();
+  const [month, setMonth] = useState(localDate().slice(0, 7));
+  const [total, setTotal] = useState<number>();
+  const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let current = true;
+    getTransactions().then(items => {
+      if (current) setTotal(transactionTotals(items.filter(item => inPeriod(item.transactionDate, month))).spending);
+    }).catch(() => { if (current) setError(true); });
+    return () => { current = false; };
+  }, [month, attempt]);
+
+  return <section className="space-y-4">
+    <label className="flex w-fit items-center gap-3 text-sm font-semibold">Month<input type="month" className="rounded-xl bg-surface-container-lowest p-2" value={month} onChange={event => {
+      if (event.target.value) { setMonth(event.target.value); setTotal(undefined); setError(false); }
+    }} /></label>
+    <div className="rounded-xl bg-surface-container-low p-4">
+      <h2 className="font-semibold">Recorded spending</h2>
+      {error ? <p role="alert">Could not load spending. <button className="underline" onClick={() => { setError(false); setAttempt(value => value + 1); }}>Retry</button></p> : total === undefined ? <p role="status">Loading…</p> : <p className="text-2xl font-bold">{formatCurrency(total, currency)}</p>}
+    </div>
+    <AiInsightsCard key={month} month={month} recordedSpending={total} />
+  </section>;
 }

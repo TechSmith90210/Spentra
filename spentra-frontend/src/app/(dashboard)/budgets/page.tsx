@@ -5,8 +5,8 @@
 
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
-import { ChevronLeft, ChevronRight, Plus, PieChart, Repeat, AlertTriangle, Edit2, Pencil } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { ChevronLeft, ChevronRight, Plus, AlertTriangle } from 'lucide-react';
 import { getBudgetSummary, setBudget } from '@/lib/api/budgets';
 import { getTransactions } from '@/lib/api/transactions';
 import { getCategories } from '@/lib/api/categories';
@@ -15,8 +15,8 @@ import { formatCurrency, formatMonth, getCurrentMonth, formatInputAmount } from 
 import type { BudgetSummary, Transaction, Category, CreateBudgetRequest } from '@/lib/api/types';
 import ProgressBar from '@/components/ProgressBar';
 import Skeleton from '@/components/Skeleton';
-import EmptyState from '@/components/EmptyState';
-import Badge from '@/components/Badge';
+import Link from 'next/link';
+import { inPeriod, shiftMonth, transactionTotals } from '@/lib/period';
 import Modal from '@/components/Modal';
 import Input from '@/components/Input';
 import Select from '@/components/Select';
@@ -33,54 +33,50 @@ export default function BudgetsPage() {
   const [showAddBudget, setShowAddBudget] = useState(false);
   const [editingBudget, setEditingBudget] = useState<BudgetSummary | null>(null);
 
-  async function fetchData() {
+  async function fetchData(signal?: AbortSignal) {
     setLoading(true);
+    setError('');
     try {
       const [budgetData, txData, catData] = await Promise.all([
-        getBudgetSummary(month).catch(() => []),
+        getBudgetSummary(month),
         getTransactions(),
         getCategories(),
       ]);
+      if (signal?.aborted) return;
       setBudgets(budgetData);
       setTransactions(txData);
       setCategories(catData);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to load data.');
+      if (!signal?.aborted) setError(err instanceof Error ? err.message : 'Failed to load data.');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }
 
   useEffect(() => {
-    fetchData();
-    window.addEventListener('spentra-refresh-data', fetchData);
-    return () => window.removeEventListener('spentra-refresh-data', fetchData);
+    const controller = new AbortController();
+    const refresh = () => { void fetchData(controller.signal); };
+    refresh();
+    window.addEventListener('spentra-refresh-data', refresh);
+    return () => { controller.abort(); window.removeEventListener('spentra-refresh-data', refresh); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [month]);
 
-  /** Navigate months */
-  function prevMonth() {
-    const [y, m] = month.split('-').map(Number);
-    const d = new Date(y, m - 2, 1);
-    setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
-  }
-
-  function nextMonth() {
-    const [y, m] = month.split('-').map(Number);
-    const d = new Date(y, m, 1);
-    setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
-  }
-
-  /** Recurring transactions */
-  const recurringTransactions = useMemo(
-    () => transactions.filter((t) => t.isRecurring),
-    [transactions]
-  );
+  const monthlyExpenses = transactions.filter(tx => tx.type === 'EXPENSE' && inPeriod(tx.transactionDate, month));
+  const covered = new Set(budgets.map(budget => budget.categoryId));
+  const unbudgeted = covered.has(null) ? [] : monthlyExpenses.filter(tx => !covered.has(tx.category?.id ?? null));
+  const spendingByCategory = unbudgeted.reduce((result, tx) => {
+    const name = tx.category?.name || 'Uncategorized';
+    result.set(name, (result.get(name) || 0) + tx.amount);
+    return result;
+  }, new Map<string, number>());
+  const totalLimit = budgets.find(budget => !budget.categoryId)?.amountLimit ?? budgets.reduce((sum, budget) => sum + budget.amountLimit, 0);
 
   if (error && !loading) {
     return (
       <div className="py-16 text-center">
         <p className="text-error mb-4">{error}</p>
-        <button onClick={fetchData} className="text-tertiary font-semibold hover:underline cursor-pointer">Retry</button>
+        <button onClick={() => void fetchData()} className="text-tertiary font-semibold hover:underline cursor-pointer">Retry</button>
       </div>
     );
   }
@@ -94,30 +90,32 @@ export default function BudgetsPage() {
             Financial Planning
           </p>
           <h1 className="text-4xl font-bold tracking-tight text-on-surface">
-            Budgets & Recurring
+            Budgets
           </h1>
         </div>
 
         {/* Month selector */}
         <div className="flex items-center gap-2">
-          <button onClick={prevMonth} className="p-2 rounded-lg hover:bg-surface-container-low transition-all cursor-pointer active:scale-95">
+          <button aria-label="Previous month" onClick={() => setMonth(shiftMonth(month, -1))} className="p-2 rounded-lg hover:bg-surface-container-low transition-all cursor-pointer active:scale-95">
             <ChevronLeft className="w-5 h-5 text-on-surface-variant" />
           </button>
           <span className="px-4 py-2 bg-surface-container-low rounded-xl text-sm font-semibold text-on-surface min-w-[140px] text-center">
             {formatMonth(month)}
           </span>
-          <button onClick={nextMonth} className="p-2 rounded-lg hover:bg-surface-container-low transition-all cursor-pointer active:scale-95">
+          <button aria-label="Next month" onClick={() => setMonth(shiftMonth(month, 1))} className="p-2 rounded-lg hover:bg-surface-container-low transition-all cursor-pointer active:scale-95">
             <ChevronRight className="w-5 h-5 text-on-surface-variant" />
           </button>
         </div>
+        <Button icon={<Plus size={16} />} onClick={() => { setEditingBudget(null); setShowAddBudget(true); }}>Set budget</Button>
       </header>
 
       {/* Budget Cards Grid */}
       <section className="mb-12">
         <h2 className="text-xs uppercase tracking-widest text-on-surface-variant mb-6 font-medium">
-          Budget Overview
+          Spent against budget
         </h2>
 
+        {!loading && <p className="mb-4 text-lg font-bold">{formatCurrency(transactionTotals(monthlyExpenses).spending, currency)} of {formatCurrency(totalLimit, currency)}</p>}
         {loading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {Array.from({ length: 3 }).map((_, i) => (
@@ -126,7 +124,7 @@ export default function BudgetsPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {budgets.map((budget, i) => {
+            {[...budgets].sort((a, b) => b.actualSpent / (b.amountLimit || 1) - a.actualSpent / (a.amountLimit || 1)).map((budget, i) => {
               const percentage = budget.amountLimit > 0
                 ? Math.round((budget.actualSpent / budget.amountLimit) * 100)
                 : 0;
@@ -141,7 +139,7 @@ export default function BudgetsPage() {
                 >
                   <div className="flex items-center justify-between mb-4">
                     <h3 className="text-sm font-semibold text-on-surface">
-                      {budget.categoryName}
+                      <Link className="hover:underline" href={`/transactions?month=${month}&type=EXPENSE${budget.categoryId ? "&category=" + encodeURIComponent(budget.categoryId) : ""}`}>{budget.categoryName}</Link>
                     </h3>
                     <div className="flex items-center gap-2">
                       <button
@@ -152,7 +150,7 @@ export default function BudgetsPage() {
                         className="p-1 rounded-md hover:bg-surface-container transition-all cursor-pointer text-on-surface-variant hover:text-on-surface active:scale-95"
                         title="Edit Budget"
                       >
-                        <Pencil className="w-3.5 h-3.5" />
+                        <span className="text-xs font-semibold">Edit limit</span>
                       </button>
                       {budget.isExceeded && (
                         <AlertTriangle className="w-4 h-4 text-error" />
@@ -185,65 +183,16 @@ export default function BudgetsPage() {
               );
             })}
 
-            {/* Add Budget Card */}
-            <button
-              onClick={() => { setEditingBudget(null); setShowAddBudget(true); }}
-              className="border-2 border-dashed border-outline-variant/30 rounded-[1.5rem] p-6 flex flex-col items-center justify-center gap-3 hover:border-tertiary/40 hover:bg-tertiary/5 hover:-translate-y-1 hover:scale-[1.01] hover:shadow-sm transition-all duration-300 ease-out cursor-pointer min-h-[192px] active:scale-[0.98]"
-            >
-              <div className="w-12 h-12 rounded-full bg-surface-container-low flex items-center justify-center">
-                <Plus className="w-6 h-6 text-on-surface-variant" />
-              </div>
-              <span className="text-sm font-semibold text-on-surface-variant">Add Budget</span>
-            </button>
           </div>
         )}
       </section>
 
-      {/* Recurring Transactions */}
-      <section>
-        <h2 className="text-xs uppercase tracking-widest text-on-surface-variant mb-6 font-medium">
-          Recurring Transactions
-        </h2>
-
-        {loading ? (
-          <div className="space-y-4">
-            {Array.from({ length: 3 }).map((_, i) => (
-              <Skeleton key={i} className="h-20 rounded-[1.5rem]" />
-            ))}
-          </div>
-        ) : recurringTransactions.length === 0 ? (
-          <EmptyState
-            icon={<Repeat />}
-            title="No recurring transactions"
-            description="Recurring transactions will appear here"
-          />
-        ) : (
-          <div className="space-y-4">
-            {recurringTransactions.map((tx) => (
-              <div
-                key={tx.id}
-                className="bg-surface-container-lowest p-5 rounded-[1.5rem] shadow-sm flex items-center gap-4"
-              >
-                <div className="p-3 rounded-xl bg-tertiary/10 text-tertiary">
-                  <Repeat className="w-5 h-5" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-on-surface truncate">{tx.title}</p>
-                  <p className="text-xs text-on-surface-variant mt-0.5">
-                    {tx.category?.name || 'Uncategorized'} · {tx.recurrence.toLowerCase()}
-                  </p>
-                </div>
-                <div className="flex items-center gap-3 shrink-0">
-                  <span className={`text-sm font-bold ${tx.type === 'CREDIT' ? 'text-income' : 'text-on-surface'}`}>
-                    {formatCurrency(tx.amount, currency)}
-                  </span>
-                  <Badge variant="recurring" size="sm">{tx.recurrence}</Badge>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+      {!loading && <section className="rounded-2xl bg-surface-container-lowest p-4">
+        <h2 className="mb-2 font-bold">Unbudgeted spending</h2>
+        {spendingByCategory.size ? <ul className="divide-y divide-outline-variant/20">
+          {[...spendingByCategory].sort((a, b) => b[1] - a[1]).map(([name, total]) => <li key={name} className="flex justify-between gap-2 py-2 text-sm"><span>{name}</span><strong>{formatCurrency(total, currency)}</strong></li>)}
+        </ul> : <p className="text-sm text-on-surface-variant">No unbudgeted spending this month.</p>}
+      </section>}
 
       {/* Set Budget Modal */}
       <SetBudgetModal

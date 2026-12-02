@@ -1,3 +1,7 @@
+'use client';
+
+import { useState } from 'react';
+
 /**
  * @file Avatar/index.tsx
  * @description Spentra design system Avatar component.
@@ -14,8 +18,6 @@
  * <Avatar name="Salman Khan" />
  * ```
  */
-
-'use client';
 
 /** Size preset */
 type AvatarSize = 'sm' | 'md' | 'lg';
@@ -67,6 +69,7 @@ export default function Avatar({
   src,
   className = '',
 }: AvatarProps) {
+  const [failedSource, setFailedSource] = useState<string>();
   const initials = getInitials(name);
 
   const baseClasses = [
@@ -79,10 +82,11 @@ export default function Avatar({
     .filter(Boolean)
     .join(' ');
 
-  if (src) {
+  if (src && src !== failedSource) {
     return (
       <img
         src={src}
+        onError={() => setFailedSource(src)}
         alt={name}
         className={[baseClasses, 'object-cover'].join(' ')}
       />
