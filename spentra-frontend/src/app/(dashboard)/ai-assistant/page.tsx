@@ -46,8 +46,8 @@ export default function AiAssistantPage() {
       {[false, true].map(value => <button key={String(value)} aria-pressed={insights === value} className={`rounded-full px-3 py-2 text-sm font-semibold ${insights === value ? 'bg-surface-container-lowest' : ''}`} onClick={() => setInsights(value)}>{value ? 'Monthly insights' : 'Log a transaction'}</button>)}
     </div>
     {insights ? <MonthlyInsights /> : <div className="grid items-start gap-5 lg:grid-cols-2">
-      <form onSubmit={generate} className="grid gap-4 rounded-2xl bg-surface-container-lowest p-4 sm:p-6">
-        <label htmlFor="transaction-prompt" className="text-lg font-bold">Describe an expense or income</label>
+      <form onSubmit={generate} className="grid gap-4 rounded-3xl border border-violet-200 bg-gradient-to-br from-violet-50 to-surface-container-lowest p-4 sm:p-6 dark:border-violet-800/60 dark:from-violet-950">
+        <label htmlFor="transaction-prompt" className="flex items-center gap-2 text-lg font-bold"><Sparkles size={20} className="text-violet-600 dark:text-violet-300" />Describe an expense or income</label>
         <div className="flex flex-wrap gap-2">
           {examples.map(example => <button type="button" key={example} disabled={busy} className="rounded-full bg-primary-container px-3 py-2 text-xs font-semibold text-on-primary-container" onClick={() => { setPrompt(example); setReceipt(null); setError(''); }}>{example}</button>)}
         </div>
