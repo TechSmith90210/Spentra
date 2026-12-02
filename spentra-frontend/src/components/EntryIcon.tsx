@@ -31,7 +31,7 @@ const topics = [
 ];
 
 // Accept one substitution, insertion, deletion, or adjacent transposition.
-function oneEditApart(word: string, alias: string) {
+function oneEditApart(word: string, alias: string): boolean {
   if (Math.abs(word.length - alias.length) > 1) return false;
   if (word.length > alias.length) return oneEditApart(alias, word);
   let index = 0;
