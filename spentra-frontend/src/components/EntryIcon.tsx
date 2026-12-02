@@ -4,18 +4,18 @@ import { useState } from 'react';
 import { Asterisk, Car, Coffee, Gamepad2, House, Music2, Plane, ShoppingBag, Tag, Tv, Utensils, Wallet, Zap } from 'lucide-react';
 
 const merchants = [
-  { names: /\b(?:claude|anthropic)\b/i, domain: 'claude.ai', Icon: Asterisk, color: 'bg-orange-100 text-orange-800' },
-  { names: /\bnetflix\b/i, domain: 'netflix.com', Icon: Tv, color: 'bg-red-100 text-red-800' },
-  { names: /\bspotify\b/i, domain: 'spotify.com', Icon: Music2, color: 'bg-green-100 text-green-800' },
-  { names: /\buber eats\b/i, domain: 'ubereats.com', Icon: Utensils },
-  { names: /\buber\b/i, domain: 'uber.com', Icon: Car },
-  { names: /\bola(?: cabs)?\b/i, domain: 'olacabs.com', Icon: Car },
-  { names: /\bswiggy\b/i, domain: 'swiggy.com', Icon: Utensils },
-  { names: /\bzomato\b/i, domain: 'zomato.com', Icon: Utensils },
-  { names: /\bamazon(?: prime)?\b/i, domain: 'amazon.in', Icon: ShoppingBag },
-  { names: /\bflipkart\b/i, domain: 'flipkart.com', Icon: ShoppingBag },
-  { names: /\b(?:chatgpt|openai)\b/i, domain: 'openai.com', Icon: Asterisk },
-  { names: /\byoutube\b/i, domain: 'youtube.com', Icon: Tv },
+  { aliases: ['claude', 'anthropic'], domain: 'claude.ai', Icon: Asterisk, color: 'bg-orange-100 text-orange-800' },
+  { aliases: ['netflix'], domain: 'netflix.com', Icon: Tv, color: 'bg-red-100 text-red-800' },
+  { aliases: ['spotify'], domain: 'spotify.com', Icon: Music2, color: 'bg-green-100 text-green-800' },
+  { aliases: ['uber eats'], domain: 'ubereats.com', Icon: Utensils },
+  { aliases: ['uber'], domain: 'uber.com', Icon: Car },
+  { aliases: ['ola', 'ola cabs'], domain: 'olacabs.com', Icon: Car },
+  { aliases: ['swiggy'], domain: 'swiggy.com', Icon: Utensils },
+  { aliases: ['zomato'], domain: 'zomato.com', Icon: Utensils },
+  { aliases: ['amazon', 'amazon prime'], domain: 'amazon.in', Icon: ShoppingBag },
+  { aliases: ['flipkart'], domain: 'flipkart.com', Icon: ShoppingBag },
+  { aliases: ['chatgpt', 'openai'], domain: 'openai.com', Icon: Asterisk },
+  { aliases: ['youtube'], domain: 'youtube.com', Icon: Tv },
 ];
 
 const topics = [
@@ -30,11 +30,38 @@ const topics = [
   { words: /\b(?:shopping|grocery|groceries|supermarket)\b/i, Icon: ShoppingBag },
 ];
 
+// Accept one substitution, insertion, deletion, or adjacent transposition.
+function oneEditApart(word: string, alias: string) {
+  if (Math.abs(word.length - alias.length) > 1) return false;
+  if (word.length > alias.length) return oneEditApart(alias, word);
+  let index = 0;
+  while (index < word.length && word[index] === alias[index]) index++;
+  if (word.length !== alias.length) return word.slice(index) === alias.slice(index + 1);
+  if (index === word.length) return false;
+  return word.slice(index + 1) === alias.slice(index + 1)
+    || (word[index] === alias[index + 1] && word[index + 1] === alias[index]
+      && word.slice(index + 2) === alias.slice(index + 2));
+}
+
+function matchMerchant(title: string) {
+  const words = title.toLowerCase().match(/[a-z0-9]+/g) ?? [];
+  const normalized = ` ${words.join(' ')} `;
+  const exact = merchants.find(item => item.aliases.some(alias => normalized.includes(` ${alias} `)));
+  if (exact) return exact;
+
+  const matches = merchants.filter(item => item.aliases.some(alias =>
+    alias.length >= 6 && !alias.includes(' ') && words.some(word =>
+      word.length >= 5 && !alias.startsWith(word) && oneEditApart(word, alias),
+    ),
+  ));
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
 const logoKey = process.env.NEXT_PUBLIC_LOGO_DEV_KEY;
 
 export default function EntryIcon({ title = '', category = '', animate = false }: { title?: string; category?: string; animate?: boolean }) {
   const [failedDomain, setFailedDomain] = useState<string>();
-  const merchant = merchants.find(item => item.names.test(title));
+  const merchant = matchMerchant(title);
   const Icon = merchant?.Icon
     ?? topics.find(item => item.words.test(title))?.Icon
     ?? topics.find(item => item.words.test(category))?.Icon
