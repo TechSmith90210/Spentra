@@ -8,18 +8,18 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
-import { TrendingUp, TrendingDown, ArrowUpRight, ArrowDownRight, Receipt, Sparkles, ChevronLeft, ChevronRight, Calendar, PieChart } from 'lucide-react';
+import { Receipt, Sparkles, ChevronLeft, ChevronRight, PieChart } from 'lucide-react';
 import { getTransactions } from '@/lib/api/transactions';
 import { getBudgetSummary } from '@/lib/api/budgets';
-import { formatCurrency, getCurrentMonth, formatDate } from '@/lib/utils';
+import { formatCurrency, formatDate } from '@/lib/utils';
 import type { Transaction, BudgetSummary } from '@/lib/api/types';
-import { useAuth } from '@/providers/AuthProvider';
 import { useSettings } from '@/providers/SettingsProvider';
 import Skeleton from '@/components/Skeleton';
-import EmptyState from '@/components/EmptyState';
 import Badge from '@/components/Badge';
 import Modal from '@/components/Modal';
-import AiInsightsCard from '@/features/ai/AiInsightsCard';
+import Link from 'next/link';
+import EntryIcon from '@/components/EntryIcon';
+import { inPeriod, monthLabel, shiftMonth, transactionTotals } from '@/lib/period';
 
 export interface MonthlySpendingItem {
   year: number;
@@ -31,7 +31,6 @@ export interface MonthlySpendingItem {
 }
 
 export default function DashboardPage() {
-  const { user } = useAuth();
   const { currency } = useSettings();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [budgets, setBudgets] = useState<BudgetSummary[]>([]);
@@ -41,22 +40,26 @@ export default function DashboardPage() {
   // Month navigation and Modal State
   const [focusedMonthIndex, setFocusedMonthIndex] = useState<number>(new Date().getMonth());
   const [focusedYear, setFocusedYear] = useState<number>(new Date().getFullYear());
+  const month = `${focusedYear}-${String(focusedMonthIndex + 1).padStart(2, '0')}`;
   const [showMonthModal, setShowMonthModal] = useState<boolean>(false);
 
   useEffect(() => {
+    let active = true;
     async function fetchData() {
       setLoading(true);
+      setError('');
       try {
         const [txData, budgetData] = await Promise.all([
           getTransactions(),
-          getBudgetSummary(getCurrentMonth()).catch(() => []),
+          getBudgetSummary(month),
         ]);
+        if (!active) return;
         setTransactions(txData);
         setBudgets(budgetData);
       } catch (err: unknown) {
-        setError(err instanceof Error ? err.message : 'Failed to load data.');
+        if (active) setError(err instanceof Error ? err.message : 'Failed to load data.');
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
     fetchData();
@@ -66,22 +69,18 @@ export default function DashboardPage() {
     };
 
     window.addEventListener('spentra-refresh-data', handleRefresh);
-    return () => window.removeEventListener('spentra-refresh-data', handleRefresh);
-  }, []);
+    return () => { active = false; window.removeEventListener('spentra-refresh-data', handleRefresh); };
+  }, [month]);
 
   /** Computed financial summary */
   const summary = useMemo(() => {
-    const totalIncome = transactions
-      .filter((t) => t.type === 'CREDIT')
-      .reduce((sum, t) => sum + t.amount, 0);
-    const totalExpenses = transactions
-      .filter((t) => t.type === 'EXPENSE')
-      .reduce((sum, t) => sum + t.amount, 0);
+    const selected = transactions.filter(item => inPeriod(item.transactionDate, month));
+    const { income: totalIncome, spending: totalExpenses } = transactionTotals(selected);
     const balance = totalIncome - totalExpenses;
 
     // Category breakdown
     const categoryMap = new Map<string, number>();
-    transactions
+    selected
       .filter((t) => t.type === 'EXPENSE')
       .forEach((t) => {
         const name = t.category?.name || 'Uncategorized';
@@ -92,12 +91,12 @@ export default function DashboardPage() {
       .map(([name, amount]) => ({ name, amount, percentage: totalExpenses > 0 ? Math.round((amount / totalExpenses) * 100) : 0 }))
       .sort((a, b) => b.amount - a.amount);
 
-    const recentTransactions = [...transactions]
+    const recentTransactions = [...selected]
       .sort((a, b) => new Date(b.transactionDate).getTime() - new Date(a.transactionDate).getTime())
       .slice(0, 5);
 
     return { totalIncome, totalExpenses, balance, categories, recentTransactions };
-  }, [transactions]);
+  }, [transactions, month]);
 
   /** Computed monthly spending trends dynamically for all months with spending data */
   const { monthlySpendingList, activeYearLabel } = useMemo(() => {
@@ -258,94 +257,11 @@ export default function DashboardPage() {
   }, [transactions, focusedYear, focusedMonthIndex]);
 
   /** Computed financial insights */
-  const insights = useMemo(() => {
-    if (loading) return [];
-    const list: string[] = [];
-
-    // 1. Critical / Budget Exceeded
-    const exceeded = budgets.filter((b) => b.isExceeded);
-    if (exceeded.length > 0) {
-      if (exceeded.length === 1) {
-        list.push(`You've exceeded your "${exceeded[0].categoryName}" budget by ${formatCurrency(exceeded[0].actualSpent - exceeded[0].amountLimit, currency)}.`);
-      } else {
-        list.push(`You have exceeded budgets in ${exceeded.length} categories: ${exceeded.map(b => `"${b.categoryName}"`).join(', ')}.`);
-      }
-    }
-
-    // 2. Budget Warnings (running hot > 85%)
-    const hot = budgets.filter((b) => !b.isExceeded && b.amountLimit > 0 && (b.actualSpent / b.amountLimit) >= 0.85);
-    if (hot.length > 0) {
-      if (hot.length === 1) {
-        list.push(`Your "${hot[0].categoryName}" budget is running hot at ${Math.round((hot[0].actualSpent / hot[0].amountLimit) * 100)}% of its limit (${formatCurrency(hot[0].remaining, currency)} remaining).`);
-      } else {
-        list.push(`Budgets for ${hot.map(b => `"${b.categoryName}"`).join(', ')} are running hot (over 85% spent).`);
-      }
-    }
-
-    // 3. High Savings Rate
-    if (summary.totalIncome > 0 && summary.totalExpenses < summary.totalIncome) {
-      const netSavings = summary.totalIncome - summary.totalExpenses;
-      const savingsRate = Math.round((netSavings / summary.totalIncome) * 100);
-      if (savingsRate >= 20) {
-        list.push(`Incredible work! You've saved ${savingsRate}% of your income (${formatCurrency(netSavings, currency)}) so far this month.`);
-        list.push(`Your savings rate is looking spectacular at ${savingsRate}% this month!`);
-      }
-    }
-
-    // 4. Deficit Alert
-    if (summary.totalExpenses > summary.totalIncome && summary.totalIncome > 0) {
-      const deficit = summary.totalExpenses - summary.totalIncome;
-      list.push(`Your expenses are outpacing your income by ${formatCurrency(deficit, currency)} this month. Let's see where we can trim back.`);
-    }
-
-    // 5. Top Spend Category
-    if (summary.categories.length > 0 && summary.totalExpenses > 0) {
-      const topCat = summary.categories[0];
-      list.push(`Your biggest spending category this month is "${topCat.name}" at ${formatCurrency(topCat.amount, currency)} (${topCat.percentage}% of all expenses).`);
-    }
-
-    // 6. Budgets all healthy
-    if (budgets.length > 0 && exceeded.length === 0 && hot.length === 0) {
-      list.push(`All of your active budgets are beautifully in the green! Magnificent money management.`);
-    }
-
-    // 7. Portfolio surplus
-    if (summary.balance > 1000) {
-      list.push(`Your portfolio is looking incredibly strong with a net surplus of ${formatCurrency(summary.balance, currency)}.`);
-      list.push(`Fantastic job keeping your net balance high at ${formatCurrency(summary.balance, currency)}.`);
-    } else if (summary.balance > 0) {
-      list.push(`Your portfolio is in the green with a surplus of ${formatCurrency(summary.balance, currency)}. Keep up the steady progress.`);
-    } else if (summary.balance < 0) {
-      list.push(`Your balance is currently in the negative by ${formatCurrency(Math.abs(summary.balance), currency)}. It's a good time to review your recent expenses.`);
-    } else {
-      list.push(`Ready to take control of your finances? Start tracking your daily habits to build wealth.`);
-    }
-
-    // 8. No transactions
-    if (transactions.length === 0) {
-      return [`Welcome to Spentra! Ready to take control? Start by logging your first transaction to unlock deep insights.`];
-    }
-
-    return list;
-  }, [summary, budgets, loading, currency, transactions.length]);
-
-  const [insightIndex, setInsightIndex] = useState(0);
-
-  // Reset/clamp index when insights length changes
-  useEffect(() => {
-    setInsightIndex(0);
-  }, [insights.length]);
-
-  const greeting = useMemo(() => {
-    const hour = new Date().getHours();
-    const name = user?.name ? user.name.split(' ')[0] : 'there';
-    if (hour >= 5 && hour < 12) return `Good morning, ${name}!`;
-    if (hour >= 12 && hour < 17) return `Good afternoon, ${name}!`;
-    if (hour >= 17 && hour < 22) return `Good evening, ${name}!`;
-    return `Burning the midnight oil, ${name}?`;
-  }, [user]);
-
-  const activeInsight = insights[insightIndex] || '';
+  function navigateMonth(offset: number) {
+    const [year, value] = shiftMonth(month, offset).split('-').map(Number);
+    setFocusedYear(year);
+    setFocusedMonthIndex(value - 1);
+  }
 
   if (loading) return <DashboardSkeleton />;
 
@@ -362,134 +278,34 @@ export default function DashboardPage() {
 
   return (
     <div className="animate-fade-in">
-      {/* Header Section */}
-      <header className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-6">
-        <div>
-          <p className="text-xs uppercase tracking-[0.2em] text-on-surface-variant mb-2 font-medium">
-            Portfolio Overview
-          </p>
-          <h1 className="text-4xl md:text-5xl font-bold tracking-tight text-on-surface">
-            Financial Summary
-          </h1>
-          {activeInsight && (
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 mt-3 text-sm font-medium text-tertiary select-none">
-              <span className="font-semibold text-on-surface">
-                {greeting}
-              </span>
-              <span className="text-tertiary/90 transition-all duration-300 animate-fade-in" key={insightIndex}>
-                {activeInsight}
-              </span>
-              {insights.length > 1 && (
-                <button
-                  onClick={() => setInsightIndex((prev) => (prev + 1) % insights.length)}
-                  className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-surface-container-low hover:bg-surface-container-highest border border-surface-container-highest rounded-full text-[10px] text-tertiary/70 hover:text-tertiary transition-all cursor-pointer shadow-sm active:scale-95"
-                  title="Cycle financial insights"
-                >
-                  <Sparkles className="w-3 h-3 text-tertiary/60" />
-                  <span>Insight {insightIndex + 1}/{insights.length}</span>
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-        <div className="flex items-center gap-1.5 p-1.5 bg-surface-container-low rounded-xl border border-outline-variant/10 shadow-sm">
-          <button
-            onClick={() => {
-              let newM = focusedMonthIndex - 1;
-              let newY = focusedYear;
-              if (newM < 0) {
-                newM = 11;
-                newY -= 1;
-              }
-              setFocusedMonthIndex(newM);
-              setFocusedYear(newY);
-            }}
-            className="p-1.5 rounded-lg hover:bg-surface-container-highest transition-colors cursor-pointer text-on-surface-variant hover:text-on-surface active:scale-95"
-            title="Previous Month"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-
-          <button
-            onClick={() => setShowMonthModal(true)}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-lg hover:bg-surface-container-highest transition-colors cursor-pointer text-sm font-semibold text-on-surface active:scale-95"
-            title="Click to view month insights summary"
-          >
-            <Calendar className="w-4 h-4 text-tertiary" />
-            <span>
-              {new Date(focusedYear, focusedMonthIndex, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
-            </span>
-          </button>
-
-          <button
-            onClick={() => {
-              let newM = focusedMonthIndex + 1;
-              let newY = focusedYear;
-              if (newM > 11) {
-                newM = 0;
-                newY += 1;
-              }
-              setFocusedMonthIndex(newM);
-              setFocusedYear(newY);
-            }}
-            className="p-1.5 rounded-lg hover:bg-surface-container-highest transition-colors cursor-pointer text-on-surface-variant hover:text-on-surface active:scale-95"
-            title="Next Month"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
+      <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-3xl font-bold">Overview</h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <button aria-label="Previous month" className="grid size-11 place-items-center rounded-xl bg-surface-container-low" onClick={() => navigateMonth(-1)}><ChevronLeft size={18} /></button>
+          <span className="text-sm font-bold">{monthLabel(month)}</span>
+          <button aria-label="Next month" className="grid size-11 place-items-center rounded-xl bg-surface-container-low" onClick={() => navigateMonth(1)}><ChevronRight size={18} /></button>
+          <button className="min-h-11 rounded-xl bg-surface-container px-3 text-sm font-semibold" onClick={() => setShowMonthModal(true)}>Month breakdown</button>
         </div>
       </header>
-
-      {/* The Monolith Cards — Asymmetric Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-6 mb-12 items-start">
-        {/* Hero: Total Balance */}
-        <div className="md:col-span-6 lg:col-span-5 bg-surface-container-lowest p-8 rounded-[1.5rem] relative overflow-hidden shadow-sm animate-slide-up stagger-1 hover:-translate-y-1 hover:scale-[1.01] hover:shadow-md transition-all duration-300 ease-out" style={{ animationFillMode: "both" }}>
-          <div className="relative z-10">
-            <p className="text-xs uppercase tracking-widest text-on-surface-variant mb-6 font-medium">
-              Total Balance
-            </p>
-            <h2 className="text-5xl lg:text-6xl font-extrabold tracking-tighter text-on-surface mb-3">
-              {formatCurrency(summary.balance, currency)}
-            </h2>
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-secondary-container/30 text-on-secondary-container rounded-full">
-              <TrendingUp className="w-4 h-4" />
-              <span className="text-xs font-bold">
-                {transactions.length} transactions this period
-              </span>
-            </div>
-          </div>
-          {/* Decorative blur */}
-          <div className="absolute top-0 right-0 w-32 h-32 bg-tertiary/5 rounded-full blur-3xl -mr-16 -mt-16" />
-        </div>
-
-        {/* Income Card */}
-        <div className="md:col-span-3 lg:col-span-3 bg-surface-container-low p-8 rounded-[1.5rem] transition-all duration-300 hover:shadow-md animate-slide-up stagger-2 hover:-translate-y-1 hover:scale-[1.01] ease-out" style={{ animationFillMode: "both" }}>
-          <p className="text-xs uppercase tracking-widest text-on-surface-variant mb-4 font-medium">Income</p>
-          <h3 className="text-3xl font-bold tracking-tight text-on-surface mb-3">
-            {formatCurrency(summary.totalIncome, currency)}
-          </h3>
-          <div className="flex items-center gap-1 text-income">
-            <ArrowUpRight className="w-4 h-4" />
-            <span className="text-sm font-medium">
-              {transactions.filter((t) => t.type === 'CREDIT').length} entries
-            </span>
-          </div>
-        </div>
-
-        {/* Expenses Card */}
-        <div className="md:col-span-3 lg:col-span-4 bg-surface-container-low p-8 rounded-[1.5rem] transition-all duration-300 hover:shadow-md animate-slide-up stagger-3 hover:-translate-y-1 hover:scale-[1.01] ease-out" style={{ animationFillMode: "both" }}>
-          <p className="text-xs uppercase tracking-widest text-on-surface-variant mb-4 font-medium">Expenses</p>
-          <h3 className="text-3xl font-bold tracking-tight text-on-surface mb-3">
-            {formatCurrency(summary.totalExpenses, currency)}
-          </h3>
-          <div className="flex items-center gap-1 text-error">
-            <ArrowDownRight className="w-4 h-4" />
-            <span className="text-sm font-medium">
-              {transactions.filter((t) => t.type === 'EXPENSE').length} entries
-            </span>
-          </div>
-        </div>
+      <div className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {([['Net', summary.balance], ['Income', summary.totalIncome], ['Spending', summary.totalExpenses]] as const).map(([label, amount], index) => <div key={label} className={`rounded-2xl p-4 ${index === 0 ? 'col-span-2 bg-primary-container text-on-primary-container sm:col-span-1' : 'bg-surface-container-lowest'}`}>
+          <p className="text-sm font-semibold">{label}</p><p className="break-words text-xl font-bold tabular-nums">{formatCurrency(amount, currency)}</p>
+        </div>)}
       </div>
+      <section className="mb-5 rounded-2xl bg-surface-container-lowest p-4">
+        <div className="mb-2 flex items-center justify-between gap-2"><h2 className="font-bold">Recent activity</h2><Link className="text-sm font-semibold text-tertiary" href={`/transactions?month=${month}`}>See all</Link></div>
+        {summary.recentTransactions.length === 0 ? <p className="text-sm text-on-surface-variant">No transactions this month.</p> : <ul className="divide-y divide-outline-variant/25">
+          {summary.recentTransactions.map(tx => <li key={tx.id} className="flex items-center gap-2 py-2">
+            <EntryIcon title={tx.title} category={tx.category?.name} />
+            <div className="min-w-0 flex-1"><p className="break-words text-sm font-semibold">{tx.title}</p><p className="text-xs text-on-surface-variant">{tx.category?.name || 'Uncategorized'} · {tx.transactionDate.slice(0, 10)}</p></div>
+            <span className={`shrink-0 text-sm font-bold ${tx.type === 'CREDIT' ? 'text-income' : ''}`}>{tx.type === 'CREDIT' ? '+' : '−'}{formatCurrency(tx.amount, currency)}</span>
+          </li>)}
+        </ul>}
+      </section>
+      <section className="mb-5 rounded-2xl bg-surface-container-low p-4">
+        <h2 className="mb-2 font-bold">Budget watch</h2>
+        {budgets.length ? [...budgets].sort((a, b) => b.actualSpent / (b.amountLimit || 1) - a.actualSpent / (a.amountLimit || 1)).slice(0, 3).map(budget => <p className="flex justify-between gap-2 py-1 text-sm" key={budget.budgetId}><span>{budget.categoryName}</span><span className={budget.isExceeded ? 'text-error' : ''}>{formatCurrency(Math.abs(budget.remaining), currency)} {budget.isExceeded ? 'over' : 'left'}</span></p>) : <p className="text-sm text-on-surface-variant">No budgets for this month.</p>}
+      </section>
 
       {/* Trends Section */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-12">
@@ -574,7 +390,7 @@ export default function DashboardPage() {
 
         {/* Category Breakdown */}
         <div className="bg-surface-container p-8 rounded-[1.5rem] flex flex-col animate-slide-up stagger-5 hover:-translate-y-0.5 transition-all duration-300 ease-out" style={{ animationFillMode: "both" }}>
-          <h4 className="text-xl font-bold tracking-tight text-on-surface mb-8">Category Breakdown</h4>
+          <h4 className="text-xl font-bold tracking-tight text-on-surface mb-8">Top categories</h4>
           {summary.categories.length === 0 ? (
             <p className="text-sm text-on-surface-variant py-8 text-center">No expense data yet.</p>
           ) : (
@@ -601,67 +417,15 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* Bottom Section */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-        <AiInsightsCard />
-
-        {/* Budget Health */}
-        <div className="bg-surface-container-low p-8 rounded-[1.5rem] flex items-center justify-between animate-slide-up stagger-6 hover:-translate-y-0.5 transition-all duration-300 ease-out" style={{ animationFillMode: "both" }}>
-          <div>
-            <h5 className="text-lg font-bold mb-1 text-on-surface">Budget Health</h5>
-            <p className="text-sm text-on-surface-variant">
-              {budgets.filter((b) => b.isExceeded).length === 0
-                ? 'All budgets are within limits'
-                : `${budgets.filter((b) => b.isExceeded).length} budget(s) exceeded`}
-            </p>
-          </div>
-          <div className="w-16 h-16 rounded-full border-4 border-tertiary border-t-transparent flex items-center justify-center">
-            <span className="text-xs font-bold text-on-surface">
-              {budgets.length > 0
-                ? `${Math.round(
-                    ((budgets.length - budgets.filter((b) => b.isExceeded).length) / budgets.length) * 100
-                  )}%`
-                : '—'}
-            </span>
-          </div>
-        </div>
-
-        {/* Recent Transactions */}
-        <div className="bg-surface-container-lowest p-8 rounded-[1.5rem] shadow-sm animate-slide-up stagger-6 hover:-translate-y-0.5 transition-all duration-300 ease-out" style={{ animationFillMode: "both" }}>
-          <h5 className="text-lg font-bold mb-4 text-on-surface">Recent Transactions</h5>
-          {summary.recentTransactions.length === 0 ? (
-            <p className="text-sm text-on-surface-variant py-4 text-center">No transactions yet.</p>
-          ) : (
-            <div className="space-y-3">
-              {summary.recentTransactions.map((tx) => (
-                <div key={tx.id} className="flex items-center justify-between py-2">
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-on-surface truncate">{tx.title}</p>
-                    <p className="text-xs text-on-surface-variant">{formatDate(tx.transactionDate)}</p>
-                  </div>
-                  <div className="flex items-center gap-2 ml-4">
-                    <span className={`text-sm font-bold ${tx.type === 'CREDIT' ? 'text-income' : 'text-error'}`}>
-                      {tx.type === 'CREDIT' ? '+' : '-'}{formatCurrency(tx.amount, currency)}
-                    </span>
-                    <Badge variant={tx.type === 'CREDIT' ? 'income' : 'expense'} size="sm">
-                      {tx.type === 'CREDIT' ? 'Income' : 'Expense'}
-                    </Badge>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-
       {/* Month Insights Summary Modal */}
       <Modal
         isOpen={showMonthModal}
         onClose={() => setShowMonthModal(false)}
-        title={`${monthModalSummary.monthName} ${focusedYear} Insights`}
+        title={`${monthModalSummary.monthName} ${focusedYear} breakdown`}
         size="lg"
       >
         <div className="space-y-4 sm:space-y-6">
+          <Link className="text-sm font-semibold text-tertiary" href={`/transactions?month=${month}`} onClick={() => setShowMonthModal(false)}>View transactions for this month</Link>
           {/* Key Stats Cards - Responsive 3 grid */}
           <div className="grid grid-cols-3 gap-2 sm:gap-4">
             <div className="p-2.5 sm:p-4 bg-surface-container-low rounded-xl sm:rounded-2xl border border-outline-variant/10 min-w-0">

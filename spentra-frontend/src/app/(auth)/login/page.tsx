@@ -9,15 +9,17 @@ import { useRouter } from 'next/navigation';
 import { Mail, Lock } from 'lucide-react';
 import { useAuth } from '@/providers/AuthProvider';
 import { getLoginErrorMessage } from '@/lib/api/auth';
-import { GoogleLogin } from '@react-oauth/google';
+import GoogleAuthButton from '@/components/GoogleAuthButton';
 import Button from '@/components/Button';
 import Input from '@/components/Input';
+import LoginPreview from '@/components/LoginPreview';
 import Link from 'next/link';
 
 export default function LoginPage() {
   const router = useRouter();
   const { login, googleLogin } = useAuth();
   const [email, setEmail] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -38,7 +40,8 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="animate-fade-in">
+    <div className="mx-auto grid w-full max-w-5xl items-center gap-8 md:grid-cols-2 md:gap-12">
+      <div className="mx-auto w-full max-w-sm">
       {/* Logo */}
       <div className="flex items-center gap-3 mb-10">
         <svg width="40" height="40" viewBox="0 0 32 32" fill="none" className="text-on-surface">
@@ -55,7 +58,7 @@ export default function LoginPage() {
 
       {/* Error */}
       {error && (
-        <div className="mb-6 px-4 py-3 bg-error-container/20 text-on-error-container rounded-xl text-sm">
+        <div role="alert" className="mb-6 px-4 py-3 bg-error-container/20 text-on-error-container rounded-xl text-sm">
           {error}
         </div>
       )}
@@ -71,23 +74,26 @@ export default function LoginPage() {
           icon={<Mail className="w-4 h-4" />}
           required
           name="email"
+          autoComplete="email"
         />
         <Input
           label="Password"
-          type="password"
+          type={showPassword ? "text" : "password"}
           placeholder="••••••••"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           icon={<Lock className="w-4 h-4" />}
           required
           name="password"
+          autoComplete="current-password"
         />
-        <Button type="submit" fullWidth loading={loading}>
-          Log In
+        <button type="button" aria-pressed={showPassword} className="text-sm font-semibold text-tertiary" onClick={() => setShowPassword(value => !value)}>{showPassword ? 'Hide password' : 'Show password'}</button>
+        <Button className="rounded-full!" type="submit" fullWidth loading={loading}>
+          Sign in
         </Button>
         
         {loading && (
-          <p className="mt-4 text-xs text-center text-on-surface-variant animate-pulse">
+          <p role="status" className="mt-4 text-xs text-center text-on-surface-variant">
             Securely connecting... (Our server may take up to 50 seconds to wake up if inactive)
           </p>
         )}
@@ -105,7 +111,7 @@ export default function LoginPage() {
 
       {/* Google Login Button */}
       <div className="flex justify-center w-full">
-        <GoogleLogin
+        <GoogleAuthButton
           onSuccess={async (credentialResponse) => {
             if (credentialResponse.credential) {
               setLoading(true);
@@ -124,11 +130,7 @@ export default function LoginPage() {
           onError={() => {
             setError('Google login failed. Please try again.');
           }}
-          theme="outline"
-          shape="rectangular"
-          size="large"
           text="signin_with"
-          width="360"
         />
       </div>
 
@@ -139,6 +141,8 @@ export default function LoginPage() {
           Create one
         </Link>
       </p>
+      </div>
+      <LoginPreview />
     </div>
   );
 }

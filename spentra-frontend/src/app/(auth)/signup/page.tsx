@@ -8,7 +8,7 @@ import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Mail, Lock, User } from 'lucide-react';
 import { useAuth } from '@/providers/AuthProvider';
-import { GoogleLogin } from '@react-oauth/google';
+import GoogleAuthButton from '@/components/GoogleAuthButton';
 import Button from '@/components/Button';
 import Input from '@/components/Input';
 import Link from 'next/link';
@@ -54,7 +54,7 @@ export default function SignUpPage() {
   }
 
   return (
-    <div className="animate-fade-in">
+    <div className="mx-auto w-full max-w-sm animate-fade-in">
       {/* Logo */}
       <div className="flex items-center gap-3 mb-10">
         <svg width="40" height="40" viewBox="0 0 32 32" fill="none" className="text-on-surface">
@@ -140,7 +140,7 @@ export default function SignUpPage() {
 
       {/* Google Sign-in Button */}
       <div className="flex justify-center w-full">
-        <GoogleLogin
+        <GoogleAuthButton
           onSuccess={async (credentialResponse) => {
             if (credentialResponse.credential) {
               setLoading(true);
@@ -159,11 +159,7 @@ export default function SignUpPage() {
           onError={() => {
             setError('Google login failed. Please try again.');
           }}
-          theme="outline"
-          shape="rectangular"
-          size="large"
           text="signup_with"
-          width="360"
         />
       </div>
 

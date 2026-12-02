@@ -1,241 +1,140 @@
-/**
- * @file Transactions page — list, filter, search, edit transactions.
- * Matches Stitch "Transaction Tracker (Spentra)" design.
- */
-
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
-import { Search, Receipt, ArrowUpRight, ArrowDownRight, Repeat } from 'lucide-react';
+import { Suspense, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { getTransactions } from '@/lib/api/transactions';
 import { getCategories } from '@/lib/api/categories';
 import { useSettings } from '@/providers/SettingsProvider';
-import { formatCurrency, formatDate } from '@/lib/utils';
-import type { Transaction, Category, TransactionType } from '@/lib/api/types';
-import { useDebounce } from '@/hooks/useDebounce';
-import Input from '@/components/Input';
-import Badge from '@/components/Badge';
-import Skeleton from '@/components/Skeleton';
-import EmptyState from '@/components/EmptyState';
+import { formatCurrency } from '@/lib/utils';
+import { inPeriod, localDate, monthLabel, shiftMonth, transactionTotals } from '@/lib/period';
+import type { Transaction, Category } from '@/lib/api/types';
+import TransactionTabs from '@/features/categories/TransactionTabs';
 import AddTransactionModal from '@/features/transactions/AddTransactionModal';
+import EntryIcon from '@/components/EntryIcon';
+import Modal from '@/components/Modal';
 
-type FilterType = 'ALL' | TransactionType;
+const field = 'min-h-11 min-w-0 rounded-xl border border-outline-variant/40 bg-surface-container-lowest px-3 text-sm';
 
 export default function TransactionsPage() {
+  return <Suspense fallback={<p role="status">Loading activity…</p>}><Activity /></Suspense>;
+}
+
+function Activity() {
+  const params = useSearchParams();
   const { currency } = useSettings();
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [entries, setEntries] = useState<Transaction[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [filterType, setFilterType] = useState<FilterType>('ALL');
-  const [filterCategory, setFilterCategory] = useState('');
-  const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
-  const [showEditModal, setShowEditModal] = useState(false);
+  const [calendar, setCalendar] = useState(false);
+  const [mode, setMode] = useState('month');
+  const [editing, setEditing] = useState<Transaction | null>(null);
+  const today = localDate();
+  const requestedMonth = params.get('month') || '';
+  const month = /^(?:\d{4}-(?:0[1-9]|1[0-2])|all)$/.test(requestedMonth) ? requestedMonth : today.slice(0, 7);
+  const start = params.get('start') || '';
+  const end = params.get('end') || '';
+  const type = params.get('type') || '';
+  const category = params.get('category') || '';
+  const query = params.get('q') || '';
+  const activeMonth = month === 'all' ? today.slice(0, 7) : month;
+  const [selectedMonth, setSelectedMonth] = useState(activeMonth);
+  const [from, setFrom] = useState(start || today);
+  const [to, setTo] = useState(end || start || today);
 
-  const debouncedSearch = useDebounce(searchQuery, 300);
-
-  async function fetchData() {
-    setLoading(true);
-    try {
-      const [txData, catData] = await Promise.all([
-        getTransactions(),
-        getCategories(),
-      ]);
-      setTransactions(txData);
-      setCategories(catData);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to load transactions.');
-    } finally {
-      setLoading(false);
+  function change(values: Record<string, string>, replace = false) {
+    const next = new URLSearchParams(window.location.search);
+    for (const [key, value] of Object.entries(values)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
     }
+    const url = '/transactions' + (next.size ? '?' + next : '');
+    if (replace) window.history.replaceState(null, '', url);
+    else window.history.pushState(null, '', url);
+  }
+
+  async function refresh() {
+    setLoading(true);
+    setError('');
+    try {
+      const [data, list] = await Promise.all([getTransactions(), getCategories()]);
+      setEntries(data);
+      setCategories(list);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not load activity.'); }
+    finally { setLoading(false); }
   }
 
   useEffect(() => {
-    fetchData();
-    window.addEventListener('spentra-refresh-data', fetchData);
-    return () => window.removeEventListener('spentra-refresh-data', fetchData);
+    void refresh();
+    window.addEventListener('spentra-refresh-data', refresh);
+    return () => window.removeEventListener('spentra-refresh-data', refresh);
   }, []);
 
-  /** Filtered transactions */
-  const filtered = useMemo(() => {
-    let result = transactions;
-
-    // Search
-    if (debouncedSearch) {
-      const q = debouncedSearch.toLowerCase();
-      result = result.filter(
-        (t) =>
-          t.title.toLowerCase().includes(q) ||
-          t.category?.name.toLowerCase().includes(q)
-      );
-    }
-
-    // Type filter
-    if (filterType !== 'ALL') {
-      result = result.filter((t) => t.type === filterType);
-    }
-
-    // Category filter
-    if (filterCategory) {
-      result = result.filter((t) => t.category?.id === filterCategory);
-    }
-
-    // Sort by date descending
-    return result.sort(
-      (a, b) => new Date(b.transactionDate).getTime() - new Date(a.transactionDate).getTime()
-    );
-  }, [transactions, debouncedSearch, filterType, filterCategory]);
-
-  function handleEdit(tx: Transaction) {
-    setEditingTransaction(tx);
-    setShowEditModal(true);
+  const filtered = entries.filter(entry => inPeriod(entry.transactionDate, month, start, end)
+    && (!type || entry.type === type)
+    && (!category || entry.category?.id === category)
+    && [entry.title, entry.category?.name].some(value => value?.toLowerCase().includes(query.trim().toLowerCase())))
+    .sort((a, b) => b.transactionDate.localeCompare(a.transactionDate));
+  const { income, spending } = transactionTotals(filtered);
+  const byDate = new Map<string, Transaction[]>();
+  for (const entry of filtered) {
+    const day = entry.transactionDate.slice(0, 10);
+    const group = byDate.get(day);
+    if (group) group.push(entry);
+    else byDate.set(day, [entry]);
   }
+  const display = (value: number) => formatCurrency(value, currency);
 
-  function handleEditSuccess() {
-    setShowEditModal(false);
-    setEditingTransaction(null);
-    fetchData();
-  }
-
-  if (error && !loading) {
-    return (
-      <div className="py-16 text-center">
-        <p className="text-error mb-4">{error}</p>
-        <button onClick={fetchData} className="text-tertiary font-semibold hover:underline cursor-pointer">
-          Retry
-        </button>
-      </div>
-    );
-  }
-
-  return (
-    <div className="animate-fade-in">
-      {/* Header */}
-      <header className="mb-10">
-        <h1 className="text-4xl font-bold tracking-tight text-on-surface mb-2">
-          Transaction Tracker
-        </h1>
-        <p className="text-sm text-on-surface-variant">
-          {loading ? '...' : `${transactions.length} total transactions`}
-        </p>
-      </header>
-
-      {/* Filters */}
-      <div className="flex flex-col md:flex-row gap-4 mb-8">
-        <div className="flex-1 max-w-md">
-          <Input
-            placeholder="Search transactions..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            icon={<Search className="w-4 h-4" />}
-            name="search"
-          />
-        </div>
-
-        {/* Type filter pills */}
-        <div className="flex items-center gap-2">
-          {(['ALL', 'EXPENSE', 'CREDIT'] as FilterType[]).map((type) => (
-            <button
-              key={type}
-              onClick={() => setFilterType(type)}
-              className={`px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wider transition-all duration-200 cursor-pointer hover:-translate-y-0.5 hover:scale-[1.03] active:scale-[0.97] ${
-                filterType === type
-                  ? 'bg-on-surface text-surface'
-                  : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container'
-              }`}
-            >
-              {type === 'ALL' ? 'All' : type === 'EXPENSE' ? 'Expenses' : 'Income'}
-            </button>
-          ))}
-        </div>
-
-        {/* Category filter */}
-        {categories.length > 0 && (
-          <select
-            value={filterCategory}
-            onChange={(e) => setFilterCategory(e.target.value)}
-            className="px-4 py-2 bg-surface-container-low rounded-xl text-sm text-on-surface border-none outline-none appearance-none cursor-pointer"
-          >
-            <option value="">All Categories</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>{c.name}</option>
-            ))}
-          </select>
-        )}
-      </div>
-
-      {/* Transaction List */}
-      {loading ? (
-        <div className="space-y-4">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <Skeleton key={i} className="h-20 rounded-[1.5rem]" />
-          ))}
-        </div>
-      ) : filtered.length === 0 ? (
-        <EmptyState
-          icon={<Receipt />}
-          title="No transactions found"
-          description={
-            debouncedSearch || filterType !== 'ALL' || filterCategory
-              ? 'Try adjusting your filters'
-              : 'Add your first transaction to get started'
-          }
-        />
-      ) : (
-        <div className="space-y-4">
-          {filtered.map((tx, i) => (
-            <button
-              key={tx.id}
-              onClick={() => handleEdit(tx)}
-              className={`w-full text-left bg-surface-container-lowest p-5 rounded-[1.5rem] shadow-sm hover:shadow-md hover:-translate-y-0.5 hover:scale-[1.005] transition-all duration-300 ease-out cursor-pointer active:scale-[0.99] animate-slide-up stagger-${Math.min(i + 1, 6)}`}
-              style={{ animationFillMode: 'both' }}
-            >
-              <div className="flex items-center gap-4">
-                {/* Icon */}
-                <div className={`p-3 rounded-xl ${
-                  tx.type === 'CREDIT'
-                    ? 'bg-income-bg text-income'
-                    : 'bg-surface-container-low text-on-surface-variant'
-                }`}>
-                  {tx.type === 'CREDIT'
-                    ? <ArrowUpRight className="w-5 h-5" />
-                    : <ArrowDownRight className="w-5 h-5" />}
-                </div>
-
-                {/* Details */}
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-on-surface truncate">{tx.title}</p>
-                  <p className="text-xs text-on-surface-variant mt-0.5">
-                    {tx.category?.name || 'Uncategorized'} · {formatDate(tx.transactionDate)}
-                  </p>
-                </div>
-
-                {/* Amount & Badges */}
-                <div className="flex items-center gap-3 ml-4 shrink-0">
-                    <span className={`text-sm font-bold ${tx.type === 'CREDIT' ? 'text-income' : 'text-error'}`}>
-                      {tx.type === 'CREDIT' ? '+' : '-'}{formatCurrency(tx.amount, currency)}
-                    </span>
-                  {tx.isRecurring && (
-                    <Badge variant="recurring" size="sm">
-                      <Repeat className="w-3 h-3 mr-1 inline" />
-                      {tx.recurrence}
-                    </Badge>
-                  )}
-                </div>
-              </div>
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* Edit modal */}
-      <AddTransactionModal
-        isOpen={showEditModal}
-        onClose={() => { setShowEditModal(false); setEditingTransaction(null); }}
-        onSuccess={handleEditSuccess}
-        transaction={editingTransaction}
-      />
+  return <div className="space-y-4">
+    <h1 className="text-3xl font-bold">Transactions</h1>
+    <TransactionTabs />
+    <div className="flex flex-wrap items-center gap-2">
+      <button className={field} aria-label="Previous month" onClick={() => change({ month: shiftMonth(activeMonth, -1), start: '', end: '' })}>‹</button>
+      <span className="text-sm font-bold">{start ? (end && end !== start ? start + ' – ' + end : start) : month === 'all' ? 'All time' : monthLabel(month)}</span>
+      <button className={field} aria-label="Next month" onClick={() => change({ month: shiftMonth(activeMonth, 1), start: '', end: '' })}>›</button>
+      <button className={field} onClick={() => { setMode(start ? (end ? 'range' : 'day') : month === 'all' ? 'all' : 'month'); setSelectedMonth(activeMonth); setFrom(start || today); setTo(end || start || today); setCalendar(true); }}>Calendar</button>
     </div>
-  );
+    <div className="flex flex-wrap gap-2">
+      <input aria-label="Search transactions" placeholder="Search transactions" className={field + ' flex-1'} value={query} onChange={event => change({ q: event.target.value }, true)} />
+      <details className="relative"><summary className={field + ' flex cursor-pointer items-center'}>Filters</summary>
+        <div className="absolute right-0 z-20 grid w-52 gap-2 rounded-xl bg-surface-container p-3 shadow-lg">
+          <select aria-label="Transaction type" className={field} value={type} onChange={event => change({ type: event.target.value })}><option value="">All types</option><option value="EXPENSE">Expenses</option><option value="CREDIT">Income</option></select>
+          <select aria-label="Category" className={field} value={category} onChange={event => change({ category: event.target.value })}><option value="">All categories</option>{categories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
+        </div>
+      </details>
+    </div>
+    {(type || category) && <div className="flex flex-wrap gap-2">
+      {type && <button className={field} onClick={() => change({ type: '' })}>{type === 'CREDIT' ? 'Income' : 'Expenses'} ×</button>}
+      {category && <button className={field} onClick={() => change({ category: '' })}>{categories.find(item => item.id === category)?.name || 'Category'} ×</button>}
+    </div>}
+    {error ? <p role="alert" className="text-error">{error} <button className="underline" onClick={refresh}>Retry</button></p> : loading ? <p role="status">Loading transactions…</p> : <>
+      <div className="grid grid-cols-2 gap-2 rounded-2xl bg-surface-container-low p-3 text-sm"><span>Income <strong className="block">{display(income)}</strong></span><span>Spending <strong className="block">{display(spending)}</strong></span></div>
+      {byDate.size === 0 && <p className="py-6 text-on-surface-variant">No transactions match this selection.</p>}
+      {[...byDate].map(([day, group]) => <section key={day}>
+        <h2 className="mb-2 text-sm font-bold">{new Date(day + 'T12:00:00').toLocaleDateString(undefined, { dateStyle: 'medium' })}</h2>
+        <div className="divide-y divide-outline-variant/25 rounded-2xl bg-surface-container-lowest">
+          {group.map(entry => <button key={entry.id} onClick={() => setEditing(entry)} className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 p-3 text-left hover:bg-surface-container-low sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)_auto]">
+            <EntryIcon title={entry.title} category={entry.category?.name} />
+            <span className="min-w-0 break-words text-sm font-semibold">{entry.title}<span className="block text-xs font-normal text-on-surface-variant sm:hidden">{entry.category?.name || 'Uncategorized'}</span></span>
+            <span className="hidden truncate text-sm text-on-surface-variant sm:block">{entry.category?.name || 'Uncategorized'}</span>
+            <span className={entry.type === 'CREDIT' ? 'text-sm font-semibold text-income' : 'text-sm font-semibold'}>{entry.type === 'CREDIT' ? '+' : '−'}{display(entry.amount)}</span>
+          </button>)}
+        </div>
+      </section>)}
+    </>}
+    <Modal title="Filter by date" isOpen={calendar} onClose={() => setCalendar(false)}>
+      <form className="grid gap-3" onSubmit={event => {
+        event.preventDefault();
+        change({ month: mode === 'all' ? 'all' : mode === 'month' ? selectedMonth : from.slice(0, 7), start: mode === 'day' || mode === 'range' ? from : '', end: mode === 'range' ? to : '' });
+        setCalendar(false);
+      }}>
+        <select aria-label="Period" className={field} value={mode} onChange={event => setMode(event.target.value)}><option value="month">Month</option><option value="day">Day</option><option value="range">Range</option><option value="all">All time</option></select>
+        {mode === 'month' && <input aria-label="Month" type="month" required className={field} value={selectedMonth} onChange={event => setSelectedMonth(event.target.value)} />}
+        {(mode === 'day' || mode === 'range') && <label className="grid gap-1">{mode === 'day' ? 'Date' : 'From'}<input type="date" required className={field} value={from} onChange={event => setFrom(event.target.value)} /></label>}
+        {mode === 'range' && <label className="grid gap-1">To<input type="date" required min={from} className={field} value={to} onChange={event => setTo(event.target.value)} /></label>}
+        <button className="min-h-11 rounded-full bg-on-surface font-semibold text-surface">Apply period</button>
+      </form>
+    </Modal>
+    <AddTransactionModal transaction={editing} isOpen={!!editing} onClose={() => setEditing(null)} onSuccess={() => { setEditing(null); void refresh(); }} />
+  </div>;
 }

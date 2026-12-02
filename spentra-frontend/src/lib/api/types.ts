@@ -32,6 +32,7 @@ export interface AuthResponse {
 
 /** A spending category (e.g. "Food", "Transport") */
 export interface Category {
+  builtIn?: boolean;
   id: string;
   name: string;
 }

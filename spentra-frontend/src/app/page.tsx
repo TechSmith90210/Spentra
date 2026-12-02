@@ -32,23 +32,10 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/providers/AuthProvider';
 import Button from '@/components/Button';
+import LoginPreview from '@/components/LoginPreview';
 import ThemeToggle from '@/components/ThemeToggle';
 import { formatCurrency } from '@/lib/utils';
 import { useSettings } from '@/providers/SettingsProvider';
-
-/** Geometric 3D isometric ASCII wireframe logo */
-const ASCII_LOGO = `
-       ._____________________.
-      /                     /|
-     /     S P E N T R A   / |
-    /                     /  |
-   +---------------------+   |
-   |                     |   |
-   |   P O R T F O L I O |   |
-   |                     |  /
-   |                     | /
-   +---------------------+
-`;
 
 interface MockTransaction {
   id: string;
@@ -284,35 +271,11 @@ export default function LandingPage() {
             Spentra is a clean, lightning-fast expense tracker. Focus on your daily money habits with beautiful real-time insights, automated budget alerts, and clean visual statistics to give you absolute control over your money.
           </p>
 
-          <div className="flex flex-col sm:flex-row gap-4 pt-4 justify-center lg:justify-start">
-            <Link href="/signup" className="w-full sm:w-auto">
-              <Button variant="primary" size="lg" className="w-full sm:w-auto shadow-md">
-                Start Tracking Free <ArrowRight className="w-4 h-4 ml-1" />
-              </Button>
-            </Link>
-            <a href="#sandbox" className="w-full sm:w-auto">
-              <Button variant="secondary" size="lg" className="w-full sm:w-auto">
-                Try Sandbox Console
-              </Button>
-            </a>
-          </div>
         </div>
-
-        {/* Right graphic — Gorgeous isometric ASCII logo (Hidden on mobile phones for optimal clutter-free UX) */}
-        <div className="hidden md:flex md:col-span-12 lg:col-span-5 justify-center items-center animate-fade-in delay-200">
-          <div className="relative p-8 bg-surface-container-low rounded-[2rem] border border-outline-variant/10 shadow-lg group hover:scale-[1.02] transition-all duration-300">
-            <div className="absolute inset-0 bg-gradient-to-tr from-tertiary/10 to-transparent rounded-[2rem] opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-            <pre className="text-tertiary font-mono text-[10px] sm:text-xs leading-tight select-none tracking-normal drop-shadow-[0_0_20px_rgba(112,115,255,0.2)]">
-              {ASCII_LOGO}
-            </pre>
-            <div className="mt-6 flex justify-between items-center text-xs font-mono text-on-surface-variant/80 border-t border-outline-variant/15 pt-4">
-              <span>STATUS: SYNCED</span>
-              <span className="flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-income animate-pulse" />
-                ONLINE
-              </span>
-            </div>
-          </div>
+        <div className="md:col-span-12 lg:col-span-5"><LoginPreview /></div>
+        <div className="flex flex-wrap justify-center gap-3 md:col-span-12 lg:justify-start">
+          <Link href="/signup" className="inline-flex items-center gap-2 rounded-full bg-on-surface px-5 py-3 font-semibold text-surface">Create account <ArrowRight size={16} /></Link>
+          <Link href="/login" className="rounded-full bg-surface-container-high px-5 py-3 font-semibold">Sign in</Link>
         </div>
       </section>
 

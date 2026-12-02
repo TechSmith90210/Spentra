@@ -10,4 +10,9 @@ import lombok.Getter;
 public class CategoryResponse {
     private UUID id;
     private String name;
+    private Boolean builtIn;
+
+    public CategoryResponse(UUID id, String name) {
+        this(id, name, null);
+    }
 }
