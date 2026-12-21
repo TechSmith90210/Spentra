@@ -19,10 +19,13 @@ All endpoints, except for the Authentication endpoints (`/api/auth/**`) and the 
   Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkMm...
   ```
 
-### 3. Rate Limiting
+### 3. Monetary Amounts
+Amounts are exact decimals with two fractional digits. Values sent with more digits are rounded half-up (for example `10.005` becomes `10.01`). Responses return them as JSON numbers.
+
+### 4. Rate Limiting
 Requests are limited per client IP with a token bucket (burst of 100, refilled at 10 tokens every 10 seconds). Exceeding it returns `429` with the standard error body below.
 
-### 4. Standard Error Format
+### 5. Standard Error Format
 When a request fails, the API returns a standard exception object with the following fields:
 ```json
 {

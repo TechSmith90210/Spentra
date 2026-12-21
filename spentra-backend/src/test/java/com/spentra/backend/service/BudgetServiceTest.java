@@ -1,5 +1,7 @@
 package com.spentra.backend.service;
 
+import java.math.BigDecimal;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -100,7 +102,7 @@ class BudgetServiceTest {
     @Test
     void testCreateOrUpdateBudget_NegativeAmountLimit() {
         BudgetRequest req = new BudgetRequest();
-        req.setAmountLimit(-50.0);
+        req.setAmountLimit(new BigDecimal("-50.0"));
         req.setBudgetMonth("2026-07");
 
         ApiRequestException exception = assertThrows(ApiRequestException.class, () -> {
@@ -116,7 +118,7 @@ class BudgetServiceTest {
         SecurityContextHolder.clearContext();
 
         BudgetRequest req = new BudgetRequest();
-        req.setAmountLimit(100.0);
+        req.setAmountLimit(new BigDecimal("100.0"));
         req.setBudgetMonth("2026-07");
 
         ApiRequestException exception = assertThrows(ApiRequestException.class, () -> {
@@ -134,7 +136,7 @@ class BudgetServiceTest {
         );
 
         BudgetRequest req = new BudgetRequest();
-        req.setAmountLimit(100.0);
+        req.setAmountLimit(new BigDecimal("100.0"));
         req.setBudgetMonth("2026-07");
 
         ApiRequestException exception = assertThrows(ApiRequestException.class, () -> {
@@ -154,7 +156,7 @@ class BudgetServiceTest {
         when(userRepository.findById(nonExistentUserId)).thenReturn(Optional.empty());
 
         BudgetRequest req = new BudgetRequest();
-        req.setAmountLimit(100.0);
+        req.setAmountLimit(new BigDecimal("100.0"));
         req.setBudgetMonth("2026-07");
 
         ApiRequestException exception = assertThrows(ApiRequestException.class, () -> {
@@ -170,7 +172,7 @@ class BudgetServiceTest {
         when(categoryRepository.findById(nonExistentCategoryId)).thenReturn(Optional.empty());
 
         BudgetRequest req = new BudgetRequest();
-        req.setAmountLimit(100.0);
+        req.setAmountLimit(new BigDecimal("100.0"));
         req.setCategoryId(nonExistentCategoryId);
         req.setBudgetMonth("2026-07");
 
@@ -195,7 +197,7 @@ class BudgetServiceTest {
         when(categoryRepository.findById(categoryId)).thenReturn(Optional.of(category));
 
         BudgetRequest req = new BudgetRequest();
-        req.setAmountLimit(100.0);
+        req.setAmountLimit(new BigDecimal("100.0"));
         req.setCategoryId(categoryId);
         req.setBudgetMonth("2026-07");
 
@@ -211,7 +213,7 @@ class BudgetServiceTest {
         YearMonth targetMonth = YearMonth.of(2026, 7);
 
         BudgetRequest req = new BudgetRequest();
-        req.setAmountLimit(350.0);
+        req.setAmountLimit(new BigDecimal("350.0"));
         req.setBudgetMonth("2026-07");
         req.setCategoryId(null);
 
@@ -230,7 +232,7 @@ class BudgetServiceTest {
 
         BudgetResponse response = budgetService.createOrUpdateBudget(req);
 
-        assertEquals(350.0, response.getAmountLimit());
+        assertEquals(0, new BigDecimal("350.0").compareTo(response.getAmountLimit()));
         assertEquals("Global", response.getCategoryName());
         assertEquals(null, response.getCategoryId());
         assertEquals("2026-07", response.getBudgetMonth());
@@ -244,11 +246,11 @@ class BudgetServiceTest {
         existingBudget.setId(UUID.randomUUID());
         existingBudget.setUser(testUser);
         existingBudget.setCategory(null);
-        existingBudget.setAmountLimit(300.0);
+        existingBudget.setAmountLimit(new BigDecimal("300.0"));
         existingBudget.setBudgetMonth(targetMonth);
 
         BudgetRequest req = new BudgetRequest();
-        req.setAmountLimit(450.0);
+        req.setAmountLimit(new BigDecimal("450.0"));
         req.setBudgetMonth("2026-07");
         req.setCategoryId(null);
 
@@ -262,7 +264,7 @@ class BudgetServiceTest {
         BudgetResponse response = budgetService.createOrUpdateBudget(req);
 
         assertEquals(existingBudget.getId(), response.getId());
-        assertEquals(450.0, response.getAmountLimit());
+        assertEquals(0, new BigDecimal("450.0").compareTo(response.getAmountLimit()));
         assertEquals("Global", response.getCategoryName());
         assertEquals(null, response.getCategoryId());
         assertEquals("2026-07", response.getBudgetMonth());
@@ -281,7 +283,7 @@ class BudgetServiceTest {
         YearMonth targetMonth = YearMonth.of(2026, 7);
 
         BudgetRequest req = new BudgetRequest();
-        req.setAmountLimit(150.0);
+        req.setAmountLimit(new BigDecimal("150.0"));
         req.setBudgetMonth("2026-07");
         req.setCategoryId(categoryId);
 
@@ -300,7 +302,7 @@ class BudgetServiceTest {
 
         BudgetResponse response = budgetService.createOrUpdateBudget(req);
 
-        assertEquals(150.0, response.getAmountLimit());
+        assertEquals(0, new BigDecimal("150.0").compareTo(response.getAmountLimit()));
         assertEquals("Shopping", response.getCategoryName());
         assertEquals(categoryId, response.getCategoryId());
         assertEquals("2026-07", response.getBudgetMonth());
@@ -322,11 +324,11 @@ class BudgetServiceTest {
         existingBudget.setId(UUID.randomUUID());
         existingBudget.setUser(testUser);
         existingBudget.setCategory(category);
-        existingBudget.setAmountLimit(120.0);
+        existingBudget.setAmountLimit(new BigDecimal("120.0"));
         existingBudget.setBudgetMonth(targetMonth);
 
         BudgetRequest req = new BudgetRequest();
-        req.setAmountLimit(200.0);
+        req.setAmountLimit(new BigDecimal("200.0"));
         req.setBudgetMonth("2026-07");
         req.setCategoryId(categoryId);
 
@@ -340,7 +342,7 @@ class BudgetServiceTest {
         BudgetResponse response = budgetService.createOrUpdateBudget(req);
 
         assertEquals(existingBudget.getId(), response.getId());
-        assertEquals(200.0, response.getAmountLimit());
+        assertEquals(0, new BigDecimal("200.0").compareTo(response.getAmountLimit()));
         assertEquals("Shopping", response.getCategoryName());
         assertEquals(categoryId, response.getCategoryId());
         assertEquals("2026-07", response.getBudgetMonth());
@@ -349,7 +351,7 @@ class BudgetServiceTest {
     @Test
     void testCreateOrUpdateBudget_DefaultToCurrentMonth() {
         BudgetRequest req = new BudgetRequest();
-        req.setAmountLimit(250.0);
+        req.setAmountLimit(new BigDecimal("250.0"));
         req.setBudgetMonth(null); // Should default to YearMonth.now()
         req.setCategoryId(null);
 
@@ -368,7 +370,7 @@ class BudgetServiceTest {
 
         BudgetResponse response = budgetService.createOrUpdateBudget(req);
 
-        assertEquals(250.0, response.getAmountLimit());
+        assertEquals(0, new BigDecimal("250.0").compareTo(response.getAmountLimit()));
         assertEquals("Global", response.getCategoryName());
         assertEquals(currentMonth.toString(), response.getBudgetMonth());
     }
@@ -376,7 +378,7 @@ class BudgetServiceTest {
     @Test
     void testCreateOrUpdateBudget_InvalidMonthFormat() {
         BudgetRequest req = new BudgetRequest();
-        req.setAmountLimit(100.0);
+        req.setAmountLimit(new BigDecimal("100.0"));
         req.setBudgetMonth("invalid-month");
         req.setCategoryId(null);
 
@@ -408,14 +410,14 @@ class BudgetServiceTest {
         budget1.setId(UUID.randomUUID());
         budget1.setUser(testUser);
         budget1.setCategory(category1);
-        budget1.setAmountLimit(100.0);
+        budget1.setAmountLimit(new BigDecimal("100.0"));
         budget1.setBudgetMonth(currentMonth);
 
         Budget budget2 = new Budget();
         budget2.setId(UUID.randomUUID());
         budget2.setUser(testUser);
         budget2.setCategory(category2);
-        budget2.setAmountLimit(200.0);
+        budget2.setAmountLimit(new BigDecimal("200.0"));
         budget2.setBudgetMonth(currentMonth);
 
         List<Budget> budgets = List.of(budget1, budget2);
@@ -423,8 +425,8 @@ class BudgetServiceTest {
 
         // Mock result of the single optimized query
         List<Object[]> queryResults = new ArrayList<>();
-        queryResults.add(new Object[] { catId1, 120.0 });
-        queryResults.add(new Object[] { catId2, 150.0 });
+        queryResults.add(new Object[] { catId1, new BigDecimal("120.0") });
+        queryResults.add(new Object[] { catId2, new BigDecimal("150.0") });
         when(expenseRepository.calculateTotalSpentByCategory(eq(userId), eq(TransactionType.EXPENSE), eq(start), eq(end)))
                 .thenReturn(queryResults);
 
@@ -433,13 +435,13 @@ class BudgetServiceTest {
         assertEquals(2, summary.size());
 
         BudgetSummaryResponse s1 = summary.stream().filter(s -> s.getCategoryId().equals(catId1)).findFirst().get();
-        assertEquals(120.0, s1.getActualSpent());
-        assertEquals(-20.0, s1.getRemaining());
+        assertEquals(0, new BigDecimal("120.0").compareTo(s1.getActualSpent()));
+        assertEquals(0, new BigDecimal("-20.0").compareTo(s1.getRemaining()));
         assertTrue(s1.getIsExceeded());
 
         BudgetSummaryResponse s2 = summary.stream().filter(s -> s.getCategoryId().equals(catId2)).findFirst().get();
-        assertEquals(150.0, s2.getActualSpent());
-        assertEquals(50.0, s2.getRemaining());
+        assertEquals(0, new BigDecimal("150.0").compareTo(s2.getActualSpent()));
+        assertEquals(0, new BigDecimal("50.0").compareTo(s2.getRemaining()));
         assertFalse(s2.getIsExceeded());
     }
 
@@ -453,7 +455,7 @@ class BudgetServiceTest {
         globalBudget.setId(UUID.randomUUID());
         globalBudget.setUser(testUser);
         globalBudget.setCategory(null); // Global budget
-        globalBudget.setAmountLimit(500.0);
+        globalBudget.setAmountLimit(new BigDecimal("500.0"));
         globalBudget.setBudgetMonth(currentMonth);
 
         List<Budget> budgets = List.of(globalBudget);
@@ -461,9 +463,9 @@ class BudgetServiceTest {
 
         // Expenses across multiple categories
         List<Object[]> queryResults = new ArrayList<>();
-        queryResults.add(new Object[] { UUID.randomUUID(), 120.0 });
-        queryResults.add(new Object[] { UUID.randomUUID(), 150.0 });
-        queryResults.add(new Object[] { null, 30.0 }); // Uncategorized
+        queryResults.add(new Object[] { UUID.randomUUID(), new BigDecimal("120.0") });
+        queryResults.add(new Object[] { UUID.randomUUID(), new BigDecimal("150.0") });
+        queryResults.add(new Object[] { null, new BigDecimal("30.0") }); // Uncategorized
         when(expenseRepository.calculateTotalSpentByCategory(eq(userId), eq(TransactionType.EXPENSE), eq(start), eq(end)))
                 .thenReturn(queryResults);
 
@@ -475,8 +477,8 @@ class BudgetServiceTest {
         assertEquals("Global", s.getCategoryName());
         assertEquals(null, s.getCategoryId());
         // For global budget, actualSpent should be the sum of ALL monthly expenses: 120 + 150 + 30 = 300.0
-        assertEquals(300.0, s.getActualSpent());
-        assertEquals(200.0, s.getRemaining());
+        assertEquals(0, new BigDecimal("300.0").compareTo(s.getActualSpent()));
+        assertEquals(0, new BigDecimal("200.0").compareTo(s.getRemaining()));
         assertFalse(s.getIsExceeded());
     }
 
@@ -495,14 +497,14 @@ class BudgetServiceTest {
         globalBudget.setId(UUID.randomUUID());
         globalBudget.setUser(testUser);
         globalBudget.setCategory(null); // Global
-        globalBudget.setAmountLimit(300.0);
+        globalBudget.setAmountLimit(new BigDecimal("300.0"));
         globalBudget.setBudgetMonth(currentMonth);
 
         Budget budget1 = new Budget();
         budget1.setId(UUID.randomUUID());
         budget1.setUser(testUser);
         budget1.setCategory(category1);
-        budget1.setAmountLimit(100.0);
+        budget1.setAmountLimit(new BigDecimal("100.0"));
         budget1.setBudgetMonth(currentMonth);
 
         List<Budget> budgets = List.of(globalBudget, budget1);
@@ -510,9 +512,9 @@ class BudgetServiceTest {
 
         // Expenses
         List<Object[]> queryResults = new ArrayList<>();
-        queryResults.add(new Object[] { catId1, 120.0 });
-        queryResults.add(new Object[] { UUID.randomUUID(), 150.0 });
-        queryResults.add(new Object[] { null, 50.0 });
+        queryResults.add(new Object[] { catId1, new BigDecimal("120.0") });
+        queryResults.add(new Object[] { UUID.randomUUID(), new BigDecimal("150.0") });
+        queryResults.add(new Object[] { null, new BigDecimal("50.0") });
         when(expenseRepository.calculateTotalSpentByCategory(eq(userId), eq(TransactionType.EXPENSE), eq(start), eq(end)))
                 .thenReturn(queryResults);
 
@@ -523,14 +525,14 @@ class BudgetServiceTest {
         // Verify global budget summary
         BudgetSummaryResponse sGlobal = summary.stream().filter(s -> s.getCategoryId() == null).findFirst().get();
         // Total expenses: 120 + 150 + 50 = 320.0
-        assertEquals(320.0, sGlobal.getActualSpent());
-        assertEquals(-20.0, sGlobal.getRemaining());
+        assertEquals(0, new BigDecimal("320.0").compareTo(sGlobal.getActualSpent()));
+        assertEquals(0, new BigDecimal("-20.0").compareTo(sGlobal.getRemaining()));
         assertTrue(sGlobal.getIsExceeded());
 
         // Verify category specific budget summary
         BudgetSummaryResponse sCat = summary.stream().filter(s -> catId1.equals(s.getCategoryId())).findFirst().get();
-        assertEquals(120.0, sCat.getActualSpent());
-        assertEquals(-20.0, sCat.getRemaining());
+        assertEquals(0, new BigDecimal("120.0").compareTo(sCat.getActualSpent()));
+        assertEquals(0, new BigDecimal("-20.0").compareTo(sCat.getRemaining()));
         assertTrue(sCat.getIsExceeded());
     }
 }

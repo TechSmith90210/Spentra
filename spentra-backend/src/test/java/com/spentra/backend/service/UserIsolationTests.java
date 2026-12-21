@@ -1,5 +1,7 @@
 package com.spentra.backend.service;
 
+import java.math.BigDecimal;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.time.LocalDate;
@@ -168,7 +170,7 @@ public class UserIsolationTests {
         // 2. Add Expense as Alice
         ExpenseRequest expenseReq = new ExpenseRequest();
         expenseReq.setTitle("Flight to Paris");
-        expenseReq.setAmount(500.0);
+        expenseReq.setAmount(new BigDecimal("500.0"));
         expenseReq.setCategoryId(aliceCat.getId());
         expenseReq.setType(TransactionType.EXPENSE);
         expenseReq.setTransactionDate(LocalDate.now());
@@ -198,7 +200,7 @@ public class UserIsolationTests {
         // Bob tries to add expense under Alice's private category - should fail with Forbidden
         ExpenseRequest bobExpenseReq = new ExpenseRequest();
         bobExpenseReq.setTitle("Bob's Flight");
-        bobExpenseReq.setAmount(100.0);
+        bobExpenseReq.setAmount(new BigDecimal("100.0"));
         bobExpenseReq.setCategoryId(aliceCat.getId());
         assertThrows(ApiRequestException.class, () -> {
             expenseService.addExpense(bobExpenseReq);

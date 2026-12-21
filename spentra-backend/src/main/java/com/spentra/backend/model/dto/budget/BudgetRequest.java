@@ -1,5 +1,7 @@
 package com.spentra.backend.model.dto.budget;
 
+import java.math.BigDecimal;
+
 import java.util.UUID;
 import lombok.Getter;
 import lombok.Setter;
@@ -20,7 +22,7 @@ public class BudgetRequest {
     /**
      * The spending limit set for this budget.
      */
-    private Double amountLimit;
+    private BigDecimal amountLimit;
 
     /**
      * The month for which the budget is defined (in "YYYY-MM" format, e.g., "2026-06").

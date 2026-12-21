@@ -1,5 +1,7 @@
 package com.spentra.backend.model.entity;
 
+import java.math.BigDecimal;
+
 import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.UUID;
@@ -38,8 +40,8 @@ public class AiSummary {
     @Column(name = "summary_text", nullable = false, length = 1000)
     private String summaryText;
 
-    @Column(name = "total_spent", nullable = false)
-    private Double totalSpent;
+    @Column(name = "total_spent", nullable = false, precision = 19, scale = 2)
+    private BigDecimal totalSpent;
 
     @Column(name = "top_category")
     private String topCategory;

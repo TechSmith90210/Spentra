@@ -1,5 +1,7 @@
 package com.spentra.backend.model.dto.expense;
 
+import java.math.BigDecimal;
+
 import java.time.LocalDate;
 import java.util.UUID;
 
@@ -19,7 +21,7 @@ import lombok.Getter;
 public class ExpenseResponse {
     private UUID id;
     private String title;
-    private Double amount;
+    private BigDecimal amount;
     private CategoryResponse category;
     private TransactionType type;
     private LocalDate transactionDate;

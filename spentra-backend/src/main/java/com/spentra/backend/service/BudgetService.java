@@ -1,5 +1,9 @@
 package com.spentra.backend.service;
 
+import com.spentra.backend.util.Money;
+
+import java.math.BigDecimal;
+
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
@@ -93,7 +97,7 @@ public class BudgetService {
      * @return BudgetResponse details of the created/updated budget
      */
     public BudgetResponse createOrUpdateBudget(BudgetRequest req) {
-        if (req == null || req.getAmountLimit() == null || req.getAmountLimit() < 0) {
+        if (req == null || req.getAmountLimit() == null || req.getAmountLimit().signum() < 0) {
             throw new ApiRequestException("A valid positive limit amount is required", HttpStatus.BAD_REQUEST);
         }
 
@@ -111,7 +115,7 @@ public class BudgetService {
                     return newBudget;
                 });
 
-        budget.setAmountLimit(req.getAmountLimit());
+        budget.setAmountLimit(Money.normalize(req.getAmountLimit()));
         Budget saved = repo.save(budget);
 
         UUID categoryId = saved.getCategory() != null ? saved.getCategory().getId() : null;
@@ -150,10 +154,10 @@ public class BudgetService {
                 endDate
         );
 
-        Map<UUID, Double> spentMap = new HashMap<>();
+        Map<UUID, BigDecimal> spentMap = new HashMap<>();
         for (Object[] row : results) {
             UUID categoryId = (UUID) row[0];
-            Double spent = (Double) row[1];
+            BigDecimal spent = (BigDecimal) row[1];
             if (spent != null) {
                 spentMap.put(categoryId, spent);
             }
@@ -161,19 +165,19 @@ public class BudgetService {
 
         return budgets.stream().map(budget -> {
             Category category = budget.getCategory();
-            Double limit = budget.getAmountLimit();
+            BigDecimal limit = budget.getAmountLimit();
 
             UUID categoryId = category != null ? category.getId() : null;
             String categoryName = category != null ? category.getName() : "Global";
 
             // If categoryId is null, it is a global budget, representing the sum of all monthly expenses.
             // Otherwise, retrieve precalculated category spending from the map.
-            Double actualSpent = categoryId == null
-                    ? spentMap.values().stream().mapToDouble(Double::doubleValue).sum()
-                    : spentMap.getOrDefault(categoryId, 0.0);
+            BigDecimal actualSpent = categoryId == null
+                    ? spentMap.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add)
+                    : spentMap.getOrDefault(categoryId, BigDecimal.ZERO);
 
-            Double remaining = limit - actualSpent;
-            Boolean isExceeded = actualSpent > limit;
+            BigDecimal remaining = limit.subtract(actualSpent);
+            Boolean isExceeded = actualSpent.compareTo(limit) > 0;
 
             return new BudgetSummaryResponse(
                     budget.getId(),

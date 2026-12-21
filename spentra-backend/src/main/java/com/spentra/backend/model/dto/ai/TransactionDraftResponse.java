@@ -1,5 +1,7 @@
 package com.spentra.backend.model.dto.ai;
 
+import java.math.BigDecimal;
+
 import java.time.LocalDate;
 import java.util.UUID;
 
@@ -12,7 +14,7 @@ import lombok.Getter;
 @AllArgsConstructor
 public class TransactionDraftResponse {
     private String title;
-    private Double amount;
+    private BigDecimal amount;
     private TransactionType type;
     private UUID categoryId;
     private String categoryName;
