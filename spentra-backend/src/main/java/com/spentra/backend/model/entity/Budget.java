@@ -1,5 +1,7 @@
 package com.spentra.backend.model.entity;
 
+import java.math.BigDecimal;
+
 import java.time.YearMonth;
 import java.util.UUID;
 
@@ -38,8 +40,8 @@ public class Budget {
     @JoinColumn(name = "category_id", nullable = true)
     private Category category;
 
-    @Column(name = "amount_limit", nullable = false)
-    private Double amountLimit;
+    @Column(name = "amount_limit", nullable = false, precision = 19, scale = 2)
+    private BigDecimal amountLimit;
 
     @Convert(converter = YearMonthConverter.class)
     @Column(name = "budget_month", nullable = false)

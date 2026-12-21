@@ -1,5 +1,7 @@
 package com.spentra.backend.service;
 
+import java.math.BigDecimal;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -105,7 +107,7 @@ class GeminiServiceTest {
         TransactionDraftResponse draft = geminiService.parseText("Spent 45 on dinner yesterday");
 
         assertEquals("Dinner", draft.getTitle());
-        assertEquals(45.0, draft.getAmount());
+        assertEquals(0, new BigDecimal("45.0").compareTo(draft.getAmount()));
         assertEquals("Food", draft.getCategoryName());
         assertNotNull(draft.getCategoryId());
         assertEquals(LocalDate.of(2026, 8, 14), draft.getTransactionDate());
@@ -163,7 +165,7 @@ class GeminiServiceTest {
         TransactionDraftResponse draft = geminiService.parseReceipt(file);
 
         assertEquals("Nando's", draft.getTitle());
-        assertEquals(45.0, draft.getAmount());
+        assertEquals(0, new BigDecimal("45.0").compareTo(draft.getAmount()));
         assertEquals("Food", draft.getCategoryName());
         assertNotNull(draft.getCategoryId());
     }

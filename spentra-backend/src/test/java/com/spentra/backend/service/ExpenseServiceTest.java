@@ -1,5 +1,7 @@
 package com.spentra.backend.service;
 
+import java.math.BigDecimal;
+
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -67,7 +69,7 @@ class ExpenseServiceTest {
     void testAddExpense_withTypeAndDate() {
         ExpenseRequest req = new ExpenseRequest();
         req.setTitle("Salary");
-        req.setAmount(5000.0);
+        req.setAmount(new BigDecimal("5000.0"));
         req.setType(TransactionType.CREDIT);
         req.setTransactionDate(LocalDate.of(2026, 7, 1));
         req.setIsRecurring(false);
@@ -83,7 +85,7 @@ class ExpenseServiceTest {
 
         assertNotNull(response.getId());
         assertEquals("Salary", response.getTitle());
-        assertEquals(5000.0, response.getAmount());
+        assertEquals(0, new BigDecimal("5000.0").compareTo(response.getAmount()));
         assertEquals(TransactionType.CREDIT, response.getType());
         assertEquals(LocalDate.of(2026, 7, 1), response.getTransactionDate());
     }
@@ -92,7 +94,7 @@ class ExpenseServiceTest {
     void testAddExpense_defaults() {
         ExpenseRequest req = new ExpenseRequest();
         req.setTitle("Coffee");
-        req.setAmount(4.5);
+        req.setAmount(new BigDecimal("4.5"));
 
         when(expenseRepository.save(any(Expense.class))).thenAnswer(invocation -> {
             Expense saved = invocation.getArgument(0);
@@ -104,7 +106,7 @@ class ExpenseServiceTest {
 
         assertNotNull(response.getId());
         assertEquals("Coffee", response.getTitle());
-        assertEquals(4.5, response.getAmount());
+        assertEquals(0, new BigDecimal("4.5").compareTo(response.getAmount()));
         assertEquals(TransactionType.EXPENSE, response.getType());
         assertEquals(LocalDate.now(), response.getTransactionDate());
     }
@@ -126,14 +128,14 @@ class ExpenseServiceTest {
 
         ExpenseRequest req = new ExpenseRequest();
         req.setTitle("Lunch");
-        req.setAmount(15.0);
+        req.setAmount(new BigDecimal("15.0"));
         req.setCategoryId(categoryId);
 
         ExpenseResponse response = expenseService.addExpense(req);
 
         assertNotNull(response.getId());
         assertEquals("Lunch", response.getTitle());
-        assertEquals(15.0, response.getAmount());
+        assertEquals(0, new BigDecimal("15.0").compareTo(response.getAmount()));
         assertNotNull(response.getCategory());
         assertEquals("Food", response.getCategory().getName());
         assertEquals(categoryId, response.getCategory().getId());
@@ -156,14 +158,14 @@ class ExpenseServiceTest {
 
         ExpenseRequest req = new ExpenseRequest();
         req.setTitle("Cinema");
-        req.setAmount(25.0);
+        req.setAmount(new BigDecimal("25.0"));
         req.setCategoryId(categoryId);
 
         ExpenseResponse response = expenseService.addExpense(req);
 
         assertNotNull(response.getId());
         assertEquals("Cinema", response.getTitle());
-        assertEquals(25.0, response.getAmount());
+        assertEquals(0, new BigDecimal("25.0").compareTo(response.getAmount()));
         assertNotNull(response.getCategory());
         assertEquals("Custom Fun", response.getCategory().getName());
     }
@@ -179,7 +181,7 @@ class ExpenseServiceTest {
         // Test with DAILY
         ExpenseRequest dailyReq = new ExpenseRequest();
         dailyReq.setTitle("Daily news");
-        dailyReq.setAmount(1.0);
+        dailyReq.setAmount(new BigDecimal("1.0"));
         dailyReq.setIsRecurring(true);
         dailyReq.setRecurrence(RecurrencePeriod.DAILY);
         dailyReq.setTransactionDate(LocalDate.of(2026, 7, 1));
@@ -190,7 +192,7 @@ class ExpenseServiceTest {
         // Test with WEEKLY
         ExpenseRequest weeklyReq = new ExpenseRequest();
         weeklyReq.setTitle("Weekly gym");
-        weeklyReq.setAmount(15.0);
+        weeklyReq.setAmount(new BigDecimal("15.0"));
         weeklyReq.setIsRecurring(true);
         weeklyReq.setRecurrence(RecurrencePeriod.WEEKLY);
         weeklyReq.setTransactionDate(LocalDate.of(2026, 7, 1));
@@ -201,7 +203,7 @@ class ExpenseServiceTest {
         // Test with MONTHLY
         ExpenseRequest monthlyReq = new ExpenseRequest();
         monthlyReq.setTitle("Monthly rent");
-        monthlyReq.setAmount(1200.0);
+        monthlyReq.setAmount(new BigDecimal("1200.0"));
         monthlyReq.setIsRecurring(true);
         monthlyReq.setRecurrence(RecurrencePeriod.MONTHLY);
         monthlyReq.setTransactionDate(LocalDate.of(2026, 7, 1));
@@ -212,7 +214,7 @@ class ExpenseServiceTest {
         // Test with YEARLY
         ExpenseRequest yearlyReq = new ExpenseRequest();
         yearlyReq.setTitle("Yearly sub");
-        yearlyReq.setAmount(120.0);
+        yearlyReq.setAmount(new BigDecimal("120.0"));
         yearlyReq.setIsRecurring(true);
         yearlyReq.setRecurrence(RecurrencePeriod.YEARLY);
         yearlyReq.setTransactionDate(LocalDate.of(2026, 7, 1));
@@ -232,7 +234,7 @@ class ExpenseServiceTest {
 
         // title is null
         ExpenseRequest reqNullTitle = new ExpenseRequest();
-        reqNullTitle.setAmount(10.0);
+        reqNullTitle.setAmount(new BigDecimal("10.0"));
         ApiRequestException exNullTitle = assertThrows(ApiRequestException.class, () -> {
             expenseService.addExpense(reqNullTitle);
         });
@@ -241,7 +243,7 @@ class ExpenseServiceTest {
         // title is empty
         ExpenseRequest reqEmptyTitle = new ExpenseRequest();
         reqEmptyTitle.setTitle("   ");
-        reqEmptyTitle.setAmount(10.0);
+        reqEmptyTitle.setAmount(new BigDecimal("10.0"));
         ApiRequestException exEmptyTitle = assertThrows(ApiRequestException.class, () -> {
             expenseService.addExpense(reqEmptyTitle);
         });
@@ -264,7 +266,7 @@ class ExpenseServiceTest {
 
         ExpenseRequest req = new ExpenseRequest();
         req.setTitle("Coffee");
-        req.setAmount(5.0);
+        req.setAmount(new BigDecimal("5.0"));
 
         ApiRequestException ex = assertThrows(ApiRequestException.class, () -> {
             expenseService.addExpense(req);
@@ -283,7 +285,7 @@ class ExpenseServiceTest {
 
         ExpenseRequest req = new ExpenseRequest();
         req.setTitle("Coffee");
-        req.setAmount(5.0);
+        req.setAmount(new BigDecimal("5.0"));
 
         ApiRequestException ex = assertThrows(ApiRequestException.class, () -> {
             expenseService.addExpense(req);
@@ -299,7 +301,7 @@ class ExpenseServiceTest {
 
         ExpenseRequest req = new ExpenseRequest();
         req.setTitle("Coffee");
-        req.setAmount(5.0);
+        req.setAmount(new BigDecimal("5.0"));
 
         ApiRequestException ex = assertThrows(ApiRequestException.class, () -> {
             expenseService.addExpense(req);
@@ -315,7 +317,7 @@ class ExpenseServiceTest {
 
         ExpenseRequest req = new ExpenseRequest();
         req.setTitle("Coffee");
-        req.setAmount(5.0);
+        req.setAmount(new BigDecimal("5.0"));
         req.setCategoryId(categoryId);
 
         ApiRequestException ex = assertThrows(ApiRequestException.class, () -> {
@@ -341,7 +343,7 @@ class ExpenseServiceTest {
 
         ExpenseRequest req = new ExpenseRequest();
         req.setTitle("Coffee");
-        req.setAmount(5.0);
+        req.setAmount(new BigDecimal("5.0"));
         req.setCategoryId(categoryId);
 
         ApiRequestException ex = assertThrows(ApiRequestException.class, () -> {
@@ -357,7 +359,7 @@ class ExpenseServiceTest {
         Expense existing = new Expense();
         existing.setId(expenseId);
         existing.setTitle("Initial Title");
-        existing.setAmount(100.0);
+        existing.setAmount(new BigDecimal("100.0"));
         existing.setType(TransactionType.EXPENSE);
         existing.setTransactionDate(LocalDate.of(2026, 6, 1));
         existing.setIsRecurring(false);
@@ -374,7 +376,7 @@ class ExpenseServiceTest {
         ExpenseResponse response = expenseService.updateExpense(updateReq, expenseId);
 
         assertEquals("Initial Title", response.getTitle());
-        assertEquals(100.0, response.getAmount());
+        assertEquals(0, new BigDecimal("100.0").compareTo(response.getAmount()));
         assertEquals(TransactionType.CREDIT, response.getType());
         assertEquals(LocalDate.of(2026, 6, 15), response.getTransactionDate());
     }
@@ -426,7 +428,7 @@ class ExpenseServiceTest {
         Expense existing = new Expense();
         existing.setId(expenseId);
         existing.setTitle("Old Title");
-        existing.setAmount(50.0);
+        existing.setAmount(new BigDecimal("50.0"));
         existing.setType(TransactionType.EXPENSE);
         existing.setTransactionDate(LocalDate.of(2026, 1, 1));
         existing.setIsRecurring(false);
@@ -438,12 +440,12 @@ class ExpenseServiceTest {
 
         ExpenseRequest req = new ExpenseRequest();
         req.setTitle("New Title");
-        req.setAmount(75.0);
+        req.setAmount(new BigDecimal("75.0"));
 
         ExpenseResponse response = expenseService.updateExpense(req, expenseId);
 
         assertEquals("New Title", response.getTitle());
-        assertEquals(75.0, response.getAmount());
+        assertEquals(0, new BigDecimal("75.0").compareTo(response.getAmount()));
         assertEquals(TransactionType.EXPENSE, response.getType());
         assertEquals(LocalDate.of(2026, 1, 1), response.getTransactionDate());
         assertFalse(response.getIsRecurring());
@@ -457,7 +459,7 @@ class ExpenseServiceTest {
         Expense existing = new Expense();
         existing.setId(expenseId);
         existing.setTitle("Groceries");
-        existing.setAmount(150.0);
+        existing.setAmount(new BigDecimal("150.0"));
         existing.setType(TransactionType.EXPENSE);
         existing.setTransactionDate(LocalDate.of(2026, 3, 1));
         existing.setIsRecurring(false);
@@ -564,7 +566,7 @@ class ExpenseServiceTest {
         Expense existing = new Expense();
         existing.setId(expenseId);
         existing.setTitle("Subscription");
-        existing.setAmount(10.0);
+        existing.setAmount(new BigDecimal("10.0"));
         existing.setTransactionDate(LocalDate.of(2026, 5, 10));
         existing.setIsRecurring(false);
         existing.setRecurrence(RecurrencePeriod.NONE);
@@ -629,7 +631,7 @@ class ExpenseServiceTest {
         Expense e1 = new Expense();
         e1.setId(UUID.randomUUID());
         e1.setTitle("Rent");
-        e1.setAmount(1500.0);
+        e1.setAmount(new BigDecimal("1500.0"));
         e1.setType(TransactionType.EXPENSE);
         e1.setTransactionDate(LocalDate.of(2026, 7, 1));
         e1.setUser(testUser);
@@ -637,7 +639,7 @@ class ExpenseServiceTest {
         Expense e2 = new Expense();
         e2.setId(UUID.randomUUID());
         e2.setTitle("Freelance");
-        e2.setAmount(1200.0);
+        e2.setAmount(new BigDecimal("1200.0"));
         e2.setType(TransactionType.CREDIT);
         e2.setTransactionDate(LocalDate.of(2026, 7, 5));
         e2.setUser(testUser);

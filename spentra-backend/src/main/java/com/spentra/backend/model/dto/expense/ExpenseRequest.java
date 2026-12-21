@@ -1,5 +1,7 @@
 package com.spentra.backend.model.dto.expense;
 
+import java.math.BigDecimal;
+
 import java.time.LocalDate;
 import java.util.UUID;
 
@@ -24,7 +26,7 @@ public class ExpenseRequest {
     /**
      * Monetary amount of the transaction.
      */
-    private Double amount;
+    private BigDecimal amount;
 
     /**
      * Optional ID of the category this transaction belongs to.

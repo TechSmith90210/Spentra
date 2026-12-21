@@ -1,5 +1,7 @@
 package com.spentra.backend.controller;
 
+import java.math.BigDecimal;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
@@ -36,7 +38,7 @@ class AiControllerTest {
 
         TransactionDraftResponse draft = new TransactionDraftResponse(
                 "Dinner",
-                45.0,
+                new BigDecimal("45.0"),
                 TransactionType.EXPENSE,
                 UUID.randomUUID(),
                 "Food",
@@ -49,7 +51,7 @@ class AiControllerTest {
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertEquals("Dinner", response.getBody().getTitle());
-        assertEquals(45.0, response.getBody().getAmount());
+        assertEquals(0, new BigDecimal("45.0").compareTo(response.getBody().getAmount()));
         assertEquals(TransactionType.EXPENSE, response.getBody().getType());
     }
 }
