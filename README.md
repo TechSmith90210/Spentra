@@ -4,7 +4,13 @@ A full-stack expense tracker with budgets, recurring transactions and AI-assiste
 
 **Live demo:** https://spentra-frontend.vercel.app (the free-tier API may take a few seconds to wake up)
 
-<!-- TODO: add 1-2 screenshots, e.g. docs/dashboard.png -->
+| Overview | Budgets |
+| --- | --- |
+| ![Overview](docs/screenshots/dashboard.png) | ![Budgets](docs/screenshots/budgets.png) |
+
+![Transactions](docs/screenshots/transactions.png)
+
+<sub>Screenshots use sample data from a local run.</sub>
 
 ## Features
 
