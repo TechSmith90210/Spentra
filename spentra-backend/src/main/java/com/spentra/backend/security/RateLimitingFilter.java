@@ -3,11 +3,15 @@ package com.spentra.backend.security;
 import jakarta.servlet.*;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.time.Instant;
+import java.util.Collections;
+import java.util.Enumeration;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -15,6 +19,23 @@ import java.util.concurrent.ConcurrentHashMap;
 public class RateLimitingFilter implements Filter {
 
     private static final int MAX_TRACKED_CLIENTS = 10_000;
+
+    /**
+     * Number of trusted reverse proxies in front of the application. Each one appends the
+     * address it saw to X-Forwarded-For, so the client address is the entry that many positions
+     * from the right. Entries further left are supplied by the client and are never trusted.
+     * With 0 the header is ignored and the socket address is used.
+     */
+    private final int trustedProxyCount;
+
+    public RateLimitingFilter() {
+        this(1);
+    }
+
+    @Autowired
+    public RateLimitingFilter(@Value("${app.rate-limit.trusted-proxy-count:1}") int trustedProxyCount) {
+        this.trustedProxyCount = Math.max(0, trustedProxyCount);
+    }
 
     // Map to store token buckets for each IP address
     private final Map<String, TokenBucket> buckets = new ConcurrentHashMap<>();
@@ -86,12 +107,29 @@ public class RateLimitingFilter implements Filter {
         // No cleanup needed
     }
 
-    private String getClientIP(HttpServletRequest request) {
-        String xfHeader = request.getHeader("X-Forwarded-For");
-        if (xfHeader == null) {
-            return request.getRemoteAddr();
+    String getClientIP(HttpServletRequest request) {
+        String remoteAddress = request.getRemoteAddr();
+        if (trustedProxyCount == 0) {
+            return remoteAddress;
         }
-        return xfHeader.split(",")[0].trim();
+
+        Enumeration<String> headers = request.getHeaders("X-Forwarded-For");
+        if (headers == null) {
+            return remoteAddress;
+        }
+        String forwardedFor = String.join(",", Collections.list(headers));
+        if (forwardedFor.isBlank()) {
+            return remoteAddress;
+        }
+
+        String[] hops = forwardedFor.split(",");
+        int index = hops.length - trustedProxyCount;
+        if (index < 0) {
+            // Fewer hops than trusted proxies: the header was not added by our proxies.
+            return remoteAddress;
+        }
+        String client = hops[index].trim();
+        return client.isEmpty() ? remoteAddress : client;
     }
 
     // Inner class representing a Token Bucket for a single client
