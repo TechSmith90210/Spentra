@@ -1,5 +1,7 @@
 package com.spentra.backend.controller;
 
+import java.math.BigDecimal;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.when;
 
@@ -35,7 +37,7 @@ class AiReceiptControllerTest {
         MultipartFile file = new MockMultipartFile("file", "receipt.jpg", "image/jpeg", new byte[] { 1, 2 });
         TransactionDraftResponse draft = new TransactionDraftResponse(
                 "Nando's",
-                45.0,
+                new BigDecimal("45.0"),
                 TransactionType.EXPENSE,
                 UUID.randomUUID(),
                 "Food",
@@ -48,7 +50,7 @@ class AiReceiptControllerTest {
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertEquals("Nando's", response.getBody().getTitle());
-        assertEquals(45.0, response.getBody().getAmount());
+        assertEquals(0, new BigDecimal("45.0").compareTo(response.getBody().getAmount()));
         assertEquals(TransactionType.EXPENSE, response.getBody().getType());
     }
 }

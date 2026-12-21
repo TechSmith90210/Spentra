@@ -1,5 +1,7 @@
 package com.spentra.backend.service;
 
+import com.spentra.backend.util.Money;
+
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -124,7 +126,7 @@ public class ExpenseService {
         Expense expense = new Expense();
 
         expense.setTitle(req.getTitle());
-        expense.setAmount(req.getAmount());
+        expense.setAmount(Money.normalize(req.getAmount()));
         expense.setUser(currentUser);
         expense.setCategory(resolveCategory(req.getCategoryId(), currentUser.getId()));
         
@@ -187,7 +189,7 @@ public class ExpenseService {
         }
 
         if (req.getAmount() != null) {
-            existingExpense.setAmount(req.getAmount());
+            existingExpense.setAmount(Money.normalize(req.getAmount()));
         }
 
         if (req.getCategoryId() != null) {
