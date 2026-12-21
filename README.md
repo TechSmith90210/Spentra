@@ -10,7 +10,9 @@ A full-stack expense tracker with budgets, recurring transactions and AI-assiste
 
 ![Transactions](docs/screenshots/transactions.png)
 
-<sub>Screenshots use sample data from a local run.</sub>
+![Ask AI](docs/screenshots/ai-assistant.png)
+
+<sub>Screenshots use sample data from a local run. The Ask AI draft was produced by the backend's local fallback parser, since no Gemini key was configured.</sub>
 
 ## Features
 
