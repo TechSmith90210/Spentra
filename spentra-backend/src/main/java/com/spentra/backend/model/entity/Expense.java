@@ -1,5 +1,7 @@
 package com.spentra.backend.model.entity;
 
+import java.math.BigDecimal;
+
 import java.time.LocalDate;
 import java.util.UUID;
 
@@ -35,7 +37,8 @@ public class Expense {
 
     private String title;
 
-    private Double amount;
+    @Column(precision = 19, scale = 2)
+    private BigDecimal amount;
 
     @ManyToOne
     @JoinColumn(name = "user_id")

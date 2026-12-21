@@ -7,6 +7,7 @@ This repository contains two applications. `spentra-backend/` is a Java 17 Sprin
 ## Architecture Notes
 
 - Backend: layered `controller` → `service` → `repository`, with JPA entities in `model/entity`, DTOs in `model/dto`, and Lombok in use. Auth is JWT (`security/JwtSecurityFilter`, `JwtService`) plus Google sign-in and `RateLimitingFilter`; the authenticated user ID is the security principal. Data is user-scoped, so queries and mutations must filter by the current user. Other pieces: `GeminiService` (AI insights), `RecurringTransactionScheduler`, `/health` endpoint.
+- Money is `BigDecimal` (use `util/Money` to round to two decimals), never `double`. Schema changes go in a new Flyway migration under `spentra-backend/src/main/resources/db/migration`; never edit an applied migration, and keep Hibernate on `validate`. Rate limiting reads the client IP from `X-Forwarded-For` using `app.rate-limit.trusted-proxy-count`.
 - Frontend: API clients live in `src/lib/api` (`client.ts` is the shared fetch wrapper, `types.ts` the shared types); auth, settings and theme state live in `src/providers`. Tailwind CSS v4, React 19, Next.js 16.
 - Endpoint reference: `API_DOCUMENTATION.md`.
 

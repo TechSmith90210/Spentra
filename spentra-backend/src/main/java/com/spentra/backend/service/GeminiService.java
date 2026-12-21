@@ -1,5 +1,9 @@
 package com.spentra.backend.service;
 
+import com.spentra.backend.util.Money;
+
+import java.math.BigDecimal;
+
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
@@ -197,12 +201,12 @@ public class GeminiService {
                 .replaceAll("[_-]+", " ")
                 .trim();
 
-        double amount = 0.0;
+        BigDecimal amount = BigDecimal.ZERO;
         java.util.regex.Pattern numPattern = java.util.regex.Pattern.compile("([0-9]+(?:\\.[0-9]{1,2})?)");
         java.util.regex.Matcher nm = numPattern.matcher(cleanName);
         if (nm.find()) {
             try {
-                amount = Double.parseDouble(nm.group(1));
+                amount = Money.parse(nm.group(1));
             } catch (Exception ignored) {}
         }
 
@@ -240,7 +244,7 @@ public class GeminiService {
                 matchedCategory != null ? matchedCategory.getId() : null,
                 matchedCatName,
                 LocalDate.now(),
-                amount > 0 ? "MEDIUM" : "LOW"
+                amount.signum() > 0 ? "MEDIUM" : "LOW"
         );
     }
 
@@ -300,22 +304,24 @@ public class GeminiService {
 
         if (expenses.isEmpty()) {
             log.info("AI insights empty-state userId={} month={}", userId, month);
-            return new AiSummaryResponse(null, month.toString(), "Not enough data yet. Add some transactions and check back!", 0.0, null, LocalDateTime.now());
+            return new AiSummaryResponse(null, month.toString(), "Not enough data yet. Add some transactions and check back!", BigDecimal.ZERO, null, LocalDateTime.now());
         }
 
-        double totalSpent = expenses.stream().mapToDouble(Expense::getAmount).sum();
-        Map<String, Double> byCategory = expenses.stream().collect(
+        BigDecimal totalSpent = expenses.stream().map(Expense::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        Map<String, BigDecimal> byCategory = expenses.stream().collect(
                 Collectors.groupingBy(
                         e -> e.getCategory() != null ? e.getCategory().getName() : "Uncategorized",
-                        Collectors.summingDouble(Expense::getAmount)));
+                        Collectors.reducing(BigDecimal.ZERO, Expense::getAmount, BigDecimal::add)));
 
         String topCategory = byCategory.entrySet().stream()
                 .max(Map.Entry.comparingByValue())
                 .map(Map.Entry::getKey)
                 .orElse("Uncategorized");
 
-        double topAmount = byCategory.getOrDefault(topCategory, 0.0);
-        int topPct = totalSpent > 0 ? (int) Math.round((topAmount / totalSpent) * 100) : 0;
+        BigDecimal topAmount = byCategory.getOrDefault(topCategory, BigDecimal.ZERO);
+        int topPct = totalSpent.signum() > 0
+                ? topAmount.multiply(BigDecimal.valueOf(100)).divide(totalSpent, 0, java.math.RoundingMode.HALF_UP).intValue()
+                : 0;
         String prompt = buildInsightsPrompt(month, currencyCode, totalSpent, byCategory, expenses.size());
         log.info("AI insights generation prepared userId={} month={} totalSpent={} topCategory={} txCount={}",
                 userId, month, totalSpent, topCategory, expenses.size());
@@ -353,10 +359,10 @@ public class GeminiService {
         );
     }
 
-    private String buildInsightsPrompt(YearMonth month, String currencyCode, double totalSpent,
-            Map<String, Double> byCategory, int txCount) {
+    private String buildInsightsPrompt(YearMonth month, String currencyCode, BigDecimal totalSpent,
+            Map<String, BigDecimal> byCategory, int txCount) {
         String breakdown = byCategory.entrySet().stream()
-                .sorted((a, b) -> Double.compare(b.getValue(), a.getValue()))
+                .sorted((a, b) -> b.getValue().compareTo(a.getValue()))
                 .map(entry -> String.format("%s: %s%.2f", entry.getKey(), currencySymbol(currencyCode), entry.getValue()))
                 .collect(Collectors.joining(", "));
 
@@ -463,7 +469,7 @@ public class GeminiService {
 
         return new TransactionDraftResponse(
                 draft.has("title") ? draft.get("title").getAsString() : "",
-                Math.abs(draft.has("amount") ? draft.get("amount").getAsDouble() : 0.0),
+                Money.normalize(draft.has("amount") ? draft.get("amount").getAsBigDecimal().abs() : BigDecimal.ZERO),
                 type,
                 matchedCategory != null ? matchedCategory.getId() : null,
                 categoryName,
@@ -516,7 +522,7 @@ public class GeminiService {
 
     private TransactionDraftResponse parseTextLocally(String prompt, List<Category> categories) {
         if (prompt == null || prompt.isBlank()) {
-            return new TransactionDraftResponse("", 0.0, TransactionType.EXPENSE, null, null, LocalDate.now(), "LOW");
+            return new TransactionDraftResponse("", BigDecimal.ZERO, TransactionType.EXPENSE, null, null, LocalDate.now(), "LOW");
         }
 
         String text = prompt.trim();
@@ -536,7 +542,7 @@ public class GeminiService {
         }
 
         // Amount detection: look for patterns like "for 539rs", "539 rs", "₹539", "$50", "539"
-        double amount = 0.0;
+        BigDecimal amount = BigDecimal.ZERO;
         java.util.regex.Pattern explicitPattern = java.util.regex.Pattern.compile(
                 "(?:for|spent|paid|cost|of)?\\s*(?:rs\\.?|inr|₹|\\$|€|£)\\s*([0-9]+(?:\\.[0-9]{1,2})?)|([0-9]+(?:\\.[0-9]{1,2})?)\\s*(?:rs\\.?|inr|rupees)",
                 java.util.regex.Pattern.CASE_INSENSITIVE
@@ -544,13 +550,13 @@ public class GeminiService {
         java.util.regex.Matcher explicitMatcher = explicitPattern.matcher(text);
         if (explicitMatcher.find()) {
             String val = explicitMatcher.group(1) != null ? explicitMatcher.group(1) : explicitMatcher.group(2);
-            amount = Double.parseDouble(val);
+            amount = Money.parse(val);
         } else {
             java.util.regex.Pattern numPattern = java.util.regex.Pattern.compile("([0-9]+(?:\\.[0-9]{1,2})?)");
             java.util.regex.Matcher nm = numPattern.matcher(text);
             while (nm.find()) {
-                double val = Double.parseDouble(nm.group(1));
-                if (val > amount) {
+                BigDecimal val = Money.parse(nm.group(1));
+                if (val.compareTo(amount) > 0) {
                     amount = val;
                 }
             }
@@ -602,7 +608,7 @@ public class GeminiService {
                 matchedCategory != null ? matchedCategory.getId() : null,
                 matchedCatName,
                 txDate,
-                amount > 0 ? "HIGH" : "MEDIUM"
+                amount.signum() > 0 ? "HIGH" : "MEDIUM"
         );
     }
 

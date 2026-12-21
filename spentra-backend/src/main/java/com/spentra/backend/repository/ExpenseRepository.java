@@ -1,5 +1,7 @@
 package com.spentra.backend.repository;
 
+import java.math.BigDecimal;
+
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -53,11 +55,11 @@ public interface ExpenseRepository extends JpaRepository<Expense, UUID> {
      * @param endDate the end date of the period (inclusive)
      * @return the total amount spent or received
      */
-    @Query("SELECT COALESCE(SUM(e.amount), 0.0) FROM Expense e WHERE e.user.id = :userId " +
+    @Query("SELECT COALESCE(SUM(e.amount), 0bd) FROM Expense e WHERE e.user.id = :userId " +
            "AND e.type = :type " +
            "AND (:category IS NULL AND e.category IS NULL OR e.category = :category) " +
            "AND e.transactionDate BETWEEN :startDate AND :endDate")
-    Double calculateTotalSpent(
+    BigDecimal calculateTotalSpent(
         @Param("userId") UUID userId,
         @Param("type") TransactionType type,
         @Param("category") Category category,
@@ -74,9 +76,9 @@ public interface ExpenseRepository extends JpaRepository<Expense, UUID> {
      * @param type the transaction type (EXPENSE or CREDIT)
      * @param startDate the start date of the period (inclusive)
      * @param endDate the end date of the period (inclusive)
-     * @return a list of object arrays containing [UUID categoryId, Double totalSpent]
+     * @return a list of object arrays containing [UUID categoryId, BigDecimal totalSpent]
      */
-    @Query("SELECT e.category.id, COALESCE(SUM(e.amount), 0.0) FROM Expense e " +
+    @Query("SELECT e.category.id, COALESCE(SUM(e.amount), 0bd) FROM Expense e " +
            "WHERE e.user.id = :userId " +
            "AND e.type = :type " +
            "AND e.transactionDate BETWEEN :startDate AND :endDate " +

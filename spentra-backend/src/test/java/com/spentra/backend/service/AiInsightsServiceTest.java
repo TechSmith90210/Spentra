@@ -1,5 +1,7 @@
 package com.spentra.backend.service;
 
+import java.math.BigDecimal;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
@@ -61,7 +63,7 @@ class AiInsightsServiceTest {
         cached.setUser(user);
         cached.setYearMonth(month);
         cached.setSummaryText("Cached summary");
-        cached.setTotalSpent(123.0);
+        cached.setTotalSpent(new BigDecimal("123.0"));
         cached.setTopCategory("Food");
         cached.setGeneratedAt(LocalDateTime.of(2026, 8, 15, 12, 0));
 
@@ -70,7 +72,7 @@ class AiInsightsServiceTest {
         AiSummaryResponse response = service.getOrGenerateInsights("2026-08", "INR");
 
         assertEquals("Cached summary", response.getSummaryText());
-        assertEquals(123.0, response.getTotalSpent());
+        assertEquals(0, new BigDecimal("123.0").compareTo(response.getTotalSpent()));
         verify(expenseRepository, org.mockito.Mockito.never())
                 .findByUserIdAndTypeAndTransactionDateBetween(any(), any(), any(), any());
     }
@@ -88,7 +90,7 @@ class AiInsightsServiceTest {
         assertNotNull(response);
         assertEquals("2026-08", response.getYearMonth());
         assertEquals("Not enough data yet. Add some transactions and check back!", response.getSummaryText());
-        assertEquals(0.0, response.getTotalSpent());
+        assertEquals(0, new BigDecimal("0.0").compareTo(response.getTotalSpent()));
     }
 
     @Test
@@ -100,13 +102,13 @@ class AiInsightsServiceTest {
         food.setName("Food");
 
         Expense e1 = new Expense();
-        e1.setAmount(40.0);
+        e1.setAmount(new BigDecimal("40.0"));
         e1.setType(TransactionType.EXPENSE);
         e1.setTransactionDate(LocalDate.of(2026, 8, 10));
         e1.setCategory(food);
 
         Expense e2 = new Expense();
-        e2.setAmount(60.0);
+        e2.setAmount(new BigDecimal("60.0"));
         e2.setType(TransactionType.EXPENSE);
         e2.setTransactionDate(LocalDate.of(2026, 8, 11));
         e2.setCategory(food);
@@ -122,7 +124,7 @@ class AiInsightsServiceTest {
 
         AiSummaryResponse response = service.refreshInsights("2026-08", "USD");
 
-        assertEquals(100.0, response.getTotalSpent());
+        assertEquals(0, new BigDecimal("100.0").compareTo(response.getTotalSpent()));
         assertEquals("Food", response.getTopCategory());
         verify(aiSummaryRepository).deleteByUserIdAndYearMonth(userId, month);
         verify(aiSummaryRepository).save(any(AiSummary.class));

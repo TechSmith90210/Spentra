@@ -1,5 +1,7 @@
 package com.spentra.backend.scheduler;
 
+import java.math.BigDecimal;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -59,7 +61,7 @@ class RecurringTransactionSchedulerTest {
         Expense template = new Expense();
         template.setId(UUID.randomUUID());
         template.setTitle("Netflix");
-        template.setAmount(15.99);
+        template.setAmount(new BigDecimal("15.99"));
         template.setUser(user);
         template.setCategory(category);
         template.setType(TransactionType.EXPENSE);
@@ -85,7 +87,7 @@ class RecurringTransactionSchedulerTest {
         assertEquals(1, occurrences.size());
         Expense occurrence = occurrences.get(0);
         assertEquals("Netflix", occurrence.getTitle());
-        assertEquals(15.99, occurrence.getAmount());
+        assertEquals(0, new BigDecimal("15.99").compareTo(occurrence.getAmount()));
         assertEquals(user, occurrence.getUser());
         assertEquals(category, occurrence.getCategory());
         assertEquals(TransactionType.EXPENSE, occurrence.getType());
@@ -114,7 +116,7 @@ class RecurringTransactionSchedulerTest {
         Expense template = new Expense();
         template.setId(UUID.randomUUID());
         template.setTitle("Weekly Gym");
-        template.setAmount(10.00);
+        template.setAmount(new BigDecimal("10.00"));
         template.setUser(user);
         template.setType(TransactionType.EXPENSE);
         template.setIsRecurring(true);

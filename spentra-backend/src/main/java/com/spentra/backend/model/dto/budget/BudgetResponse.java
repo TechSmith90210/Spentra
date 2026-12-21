@@ -1,5 +1,7 @@
 package com.spentra.backend.model.dto.budget;
 
+import java.math.BigDecimal;
+
 import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -13,6 +15,6 @@ public class BudgetResponse {
     private UUID id;
     private UUID categoryId;
     private String categoryName;
-    private Double amountLimit;
+    private BigDecimal amountLimit;
     private String budgetMonth;
 }
