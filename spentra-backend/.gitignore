@@ -16,14 +16,11 @@ bin/
 *.log
 
 # --- Spring Boot & Maven/Gradle ---
-.mvn/
-mvnw
-mvnw.cmd
+# (the Maven wrapper in .mvn/ and mvnw is intentionally tracked)
 .gradle/
 gradlew
 gradlew.cmd
 gradle/wrapper/gradle-wrapper.jar
-.mvn/wrapper/maven-wrapper.jar
 
 
 # --- IDE Specific (IntelliJ, VS Code, STS) ---
