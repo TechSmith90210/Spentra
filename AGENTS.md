@@ -21,7 +21,7 @@ Configure a local PostgreSQL connection for the backend and `NEXT_PUBLIC_API_BAS
 
 ## CI & Deployment
 
-`.github/workflows/ci.yml` runs `mvn verify` for the backend and lint, test and build for the frontend (Node 22). `deploy-production.yml` deploys the backend to Render after CI passes on `main`; the frontend is deployed on Vercel. Keep both modules green before pushing.
+`.github/workflows/ci.yml` runs `mvn verify` for the backend and lint, test and build for the frontend (Node 22). Deployment is handled by the hosting platforms: the backend on Render and the frontend on Vercel. Keep both modules green before pushing.
 
 ## Coding Style & Naming Conventions
 
