@@ -42,7 +42,8 @@ Source: [`spentra-backend/src/main/java/com/spentra/backend`](spentra-backend/sr
 
 - **Authentication** ([`AuthService`](spentra-backend/src/main/java/com/spentra/backend/service/AuthService.java), [`JwtService`](spentra-backend/src/main/java/com/spentra/backend/security/JwtService.java)): passwords are hashed with BCrypt. Login, sign-up and Google login each return an HS256 JWT whose subject is the user ID (30-day expiry by default, configurable). Google ID tokens are verified server-side with `GoogleIdTokenVerifier`.
 - **Security** ([`SecurityConfig`](spentra-backend/src/main/java/com/spentra/backend/config/SecurityConfig.java), [`JwtSecurityFilter`](spentra-backend/src/main/java/com/spentra/backend/security/JwtSecurityFilter.java)): stateless sessions, CSRF off (no cookies), CORS restricted to `ALLOWED_ORIGINS`. Only `/api/auth/**` and the health endpoints are public; a missing or invalid token gets a JSON `401`.
-- **Rate limiting** ([`RateLimitingFilter`](spentra-backend/src/main/java/com/spentra/backend/security/RateLimitingFilter.java)): in-memory token bucket per client IP (burst 100, 10 tokens refilled every 10 s). Buckets are pruned on a schedule and capped at 10,000 tracked clients to bound memory. It is per instance and keys on the first `X-Forwarded-For` value, so it assumes a trusted proxy.
+- **Rate limiting** ([`RateLimitingFilter`](spentra-backend/src/main/java/com/spentra/backend/security/RateLimitingFilter.java)): in-memory token bucket per client IP (burst 100, 10 tokens refilled every 10 s). Buckets are pruned on a schedule and capped at 10,000 tracked clients to bound memory. It is per instance. Behind a proxy, the client is the `X-Forwarded-For` entry added by the last trusted proxy (`RATE_LIMIT_TRUSTED_PROXY_COUNT`, default 1), so forged leading entries cannot pick a bucket; set it to 0 when the API is reached directly.
+- **Money and schema:** amounts are `BigDecimal` (two decimal places, half-up rounding, via [`Money`](spentra-backend/src/main/java/com/spentra/backend/util/Money.java)) and stored as `NUMERIC(19,2)`. The schema is managed by Flyway migrations in [`db/migration`](spentra-backend/src/main/resources/db/migration); Hibernate only validates it. An existing database is baselined at V1 automatically.
 - **Per-user data isolation:** services resolve the current user from the security context and scope every query to that user. Using another user's category or touching someone else's records is rejected. Covered by [`UserIsolationTests`](spentra-backend/src/test/java/com/spentra/backend/service/UserIsolationTests.java).
 - **Scheduler** ([`RecurringTransactionScheduler`](spentra-backend/src/main/java/com/spentra/backend/scheduler/RecurringTransactionScheduler.java)): runs daily at midnight (server time), generates one transaction per missed occurrence (so downtime is caught up) and advances each template's next execution date.
 - **AI** ([`GeminiService`](spentra-backend/src/main/java/com/spentra/backend/service/GeminiService.java)): text and receipt parsing return drafts for the user to confirm. Receipts are limited to 2 MB (JPEG, PNG, WebP, HEIC) and to one at a time. Monthly insights are stored per user and month, and fall back to a local summary when Gemini is unavailable.
@@ -74,12 +75,12 @@ All routes except Auth and Health require `Authorization: Bearer <token>`. Reque
 ## Testing
 
 ```bash
-cd spentra-backend && ./mvnw test      # 78 tests, H2 in-memory database
+cd spentra-backend && ./mvnw test      # 92 tests, H2 in-memory database
 cd spentra-frontend && npm test        # 37 Vitest tests
 cd spentra-frontend && npm run lint
 ```
 
-- **Backend:** unit tests for auth, expenses, budgets, users, user isolation, Gemini parsing and insights, the recurring scheduler, the rate limiter, DTO validation and the exception handler, plus controller tests for AI and health endpoints and an application context test.
+- **Backend:** unit tests for auth, expenses, budgets, users, user isolation, Gemini parsing and insights, the recurring scheduler, the rate limiter (including forged `X-Forwarded-For` values), money rounding, JPQL aggregate queries, DTO validation and the exception handler, plus controller tests for AI and health endpoints, an application context test, and a test that applies the Flyway migrations and validates the entities against them.
 - **Frontend:** API client, AI client, date-period and utility helpers, and dashboard logic.
 - **CI:** [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs the backend build and tests, and frontend lint, tests and build, on every push and pull request.
 
@@ -96,8 +97,9 @@ Requirements: Java 17, Node 22, PostgreSQL.
 | `ALLOWED_ORIGINS` | Comma-separated CORS origins (default: `http://localhost:3000,http://localhost:5173`) |
 | `GOOGLE_CLIENT_ID` | Google Sign-In verification |
 | `GEMINI_API_KEY` | AI features (optional) |
+| `RATE_LIMIT_TRUSTED_PROXY_COUNT` | Reverse proxies in front of the API (default `1`, use `0` if none) |
 
-Optional: `JWT_EXPIRATION`, `PORT`, `SPRING_JPA_DDL_AUTO` (default `update`), `MULTIPART_MAX_FILE_SIZE`. For local development you can put `spring.datasource.*`, `jwt.secret` and `gemini.api.key` in `src/main/resources/application-local.properties` (git-ignored) and run with the `local` profile.
+Optional: `JWT_EXPIRATION`, `PORT`, `SPRING_JPA_DDL_AUTO` (default `validate`; Flyway creates and migrates the schema on startup), `MULTIPART_MAX_FILE_SIZE`. For local development you can put `spring.datasource.*`, `jwt.secret` and `gemini.api.key` in `src/main/resources/application-local.properties` (git-ignored) and run with the `local` profile.
 
 ```bash
 cd spentra-backend
