@@ -4,10 +4,10 @@ Spentra is a modern, responsive web application for comprehensive expense tracki
 
 ## System Architecture
 
-The frontend is built using Next.js 15 utilizing the App Router architecture. It communicates securely with a RESTful backend service for data persistence and authentication. 
+The frontend is built using Next.js 16 utilizing the App Router architecture. It communicates securely with a RESTful backend service for data persistence and authentication. 
 
 ### Technology Stack
-- **Framework**: Next.js 15 (App Router, Server/Client Components)
+- **Framework**: Next.js 16 (App Router, Server/Client Components)
 - **Language**: TypeScript
 - **Styling**: Tailwind CSS v4 
 - **Icons**: Lucide React
