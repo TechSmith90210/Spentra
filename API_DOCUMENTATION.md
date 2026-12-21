@@ -8,9 +8,10 @@ This document contains descriptions, routes, payloads, responses, and error defi
 
 ### 1. Base URL
 - Local Development: `http://localhost:8080` (or as configured on your dev server).
+- Production (Render): `https://spentra-backend.onrender.com`
 
 ### 2. Authorization Header
-All endpoints, except for the Authentication endpoints (`/api/auth/**`), are secured and require a JSON Web Token (JWT).
+All endpoints, except for the Authentication endpoints (`/api/auth/**`) and the health checks (`/health`, `/api/health`), are secured and require a JSON Web Token (JWT).
 - **Header Key**: `Authorization`
 - **Header Value**: `Bearer <your-jwt-token>`
 - **Example**:
@@ -18,7 +19,10 @@ All endpoints, except for the Authentication endpoints (`/api/auth/**`), are sec
   Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkMm...
   ```
 
-### 3. Standard Error Format
+### 3. Rate Limiting
+Requests are limited per client IP with a token bucket (burst of 100, refilled at 10 tokens every 10 seconds). Exceeding it returns `429` with the standard error body below.
+
+### 4. Standard Error Format
 When a request fails, the API returns a standard exception object with the following fields:
 ```json
 {
@@ -395,3 +399,121 @@ Retrieves user budget limits compared against actual spent amounts.
   }
 ]
 ```
+
+---
+
+## 5. Google Sign-In
+
+### Google Login
+Exchanges a Google ID token (obtained by the frontend with Google Sign-In) for a Spentra JWT. The token is verified server-side against `GOOGLE_CLIENT_ID`.
+- **Method**: `POST`
+- **Route**: `/api/auth/google`
+- **Auth Required**: No
+
+#### Request Body
+- `idToken` (String, Required)
+
+#### Successful Response (200 OK)
+Same shape as Login: `token`, `name`, `email`.
+
+#### Error Responses
+- **400 Bad Request**: `idToken` missing.
+- **401 Unauthorized**: Google rejected the token.
+
+---
+
+## 6. User Profile Endpoints
+
+### Get Profile
+- **Method**: `GET`
+- **Route**: `/api/users/profile`
+- **Auth Required**: Yes
+
+#### Successful Response (200 OK)
+```json
+{ "id": "uuid", "name": "Jane Doe", "email": "user@example.com", "profilePic": "https://..." }
+```
+
+### Update Profile
+- **Method**: `PATCH`
+- **Route**: `/api/users/profile`
+- **Auth Required**: Yes
+
+#### Request Body
+- `name` (String)
+- `profilePic` (String)
+
+Returns the updated profile (same shape as Get Profile).
+
+---
+
+## 7. AI Endpoints (Gemini)
+
+These require `GEMINI_API_KEY` on the server. Without it, `parse-text` returns `503` ("AI service temporarily unavailable.") and insights fall back to a locally generated summary.
+
+### Parse Text into a Transaction Draft
+- **Method**: `POST`
+- **Route**: `/api/ai/parse-text`
+- **Auth Required**: Yes
+
+#### Request Body
+- `prompt` (String, Required, 3-500 characters), e.g. `"Coffee 180 yesterday"`
+
+#### Successful Response (200 OK)
+A draft, which is **not** saved. The client confirms and then calls `POST /api/expenses`.
+```json
+{
+  "title": "Coffee",
+  "amount": 180.0,
+  "type": "EXPENSE",
+  "categoryId": "uuid-or-null",
+  "categoryName": "Food & Dining",
+  "transactionDate": "2026-06-26",
+  "confidence": "high"
+}
+```
+
+### Parse a Receipt Image
+- **Method**: `POST`
+- **Route**: `/api/ai/parse-receipt`
+- **Auth Required**: Yes
+- **Content-Type**: `multipart/form-data`, part name `file`
+
+JPEG, PNG, WebP or HEIC, up to 2 MB. Returns a draft in the same shape as `parse-text`. `400` for a missing, oversized or unsupported file; `429` if the server is already processing a receipt (receipt parsing is limited by a concurrency slot).
+
+### Get Monthly Insights
+- **Method**: `GET`
+- **Route**: `/api/ai/insights`
+- **Auth Required**: Yes
+
+#### Query Parameters
+- `month` (String `"YYYY-MM"`, Optional - defaults to the current month)
+- `currency` (String, Optional - defaults to `INR`)
+
+Returns the saved summary for that user and month if one exists; otherwise generates and stores one.
+```json
+{
+  "id": "uuid",
+  "yearMonth": "2026-06",
+  "summaryText": "...",
+  "totalSpent": 1250.0,
+  "topCategory": "Food & Dining",
+  "generatedAt": "2026-06-27T02:15:00"
+}
+```
+
+### Refresh Monthly Insights
+- **Method**: `POST`
+- **Route**: `/api/ai/insights/refresh`
+- **Auth Required**: Yes
+
+Same query parameters and response as Get Monthly Insights, but regenerates the summary.
+
+---
+
+## 8. Health Endpoints
+
+- `GET /health` - plain liveness response (used by the keep-awake workflow).
+- `GET /api/health` - JSON `{ "status", "timestamp", "database" }`; runs `SELECT 1` and returns `503` if the database is unreachable.
+
+Both are public.

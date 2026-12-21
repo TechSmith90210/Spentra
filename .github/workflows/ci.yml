@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend — test and package
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: spentra-backend
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+          cache-dependency-path: spentra-backend/pom.xml
+
+      - name: Run tests and build the backend
+        run: mvn --batch-mode verify
+
+  frontend:
+    name: Frontend — lint, test and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: spentra-frontend
+    env:
+      # The production API URL is supplied by Vercel at deployment time.
+      # CI only needs a valid local value to compile the client bundle.
+      NEXT_PUBLIC_API_BASE_URL: http://localhost:8080
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: spentra-frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Run unit tests
+        run: npm run test
+
+      - name: Build production bundle
+        run: npm run build
